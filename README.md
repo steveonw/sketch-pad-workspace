@@ -15,25 +15,54 @@ It's one HTML file with no install, no account and no server. It works offline.
 
 - **Up to 5 floating pads at once.** Drag a pad by its title bar, rename it, minimize it to the bottom bar, or close it. **Tile** lines up all open pads.
 - **Up to 5 pages per pad.** Use ◀ ▶ ＋ 🗑 in the title bar. For example, keep notes on one page and refer to them while you work on another.
-- **Page size that locks.** Each page starts unlocked: pick **S / M / L**, or drag the ◢ corner to any size. Once there's ink on the page, its size locks 🔒, so moving, minimizing or resizing the window can't smear it. Clearing the page unlocks it, and ↶ brings the ink back.
+- **Page size that locks.** Each page starts unlocked: pick **S / M / L**, or drag the ◢ corner to any size. Once the page has ink or a picture, its size locks 🔒, so moving, minimizing or resizing the window can't smear it. Clearing the page unlocks it, and ↶ brings everything back.
 - **Never smears.** Strokes are saved as points on the page, not as a bitmap, so the page always redraws sharp at any screen size.
 - **📌 Pin** keeps a pad on top and read-only, so it works as a reference sheet while you draw in another pad.
-- **Tools:** pen, straight line, eraser, 6 colors, 3 widths, undo/redo (Ctrl/⌘+Z, Ctrl/⌘+Y), and plain, graph, lined or dot paper.
+- **Tools:** pen, straight line, eraser, stroke eraser, select, 6 colors, 3 widths, undo/redo (Ctrl/⌘+Z, Ctrl/⌘+Y), and plain, graph, lined or dot paper.
 - **Pen only:** on *Auto*, finger and palm touches stop drawing once a stylus is used. You can also set it to *On* or *Off*.
+
+## Select, cut, copy and paste
+
+- **⬚ Select:** draw a loop around some work to select it, or tap a single stroke or picture.
+  - Drag inside the dashed box to **move** it. Drag the corner square to **resize** it.
+  - The black bar has **Cut**, **Copy**, **Delete** and **✓** (done).
+- **📋 Paste** puts what you cut or copied onto the current page, including on another pad or page. If it doesn't fit, it's shrunk to fit.
+- Keyboard: Ctrl/⌘+C, X, V, Delete, and Esc to deselect.
+- **🧽 Eraser** rubs out ink. **⌧ Stroke eraser** removes any whole stroke you touch.
+- **Undo** steps back one whole action (a stroke, a move, a cut, a clear).
+
+## Pictures
+
+- **📷** adds a photo or screenshot. On a tablet it offers your photo library or the camera. You can also paste a screenshot with Ctrl/⌘+V.
+- Pictures are shrunk to at most 2000 px on their longest side and compressed, which keeps them sharp enough to read.
+- A new picture is placed at the top left and selected, so you can move or resize it right away.
+- Pictures sit **under** your ink, so the eraser won't rub them out. To remove one, select it and choose **Delete**.
 
 ## Sending it to an AI or a friend
 
 | Button | What it does |
 |---|---|
-| **Copy** | Copies the current page as a picture, ready to paste into Claude or another AI chat. If the browser blocks the clipboard, it saves a PNG instead. |
+| **Copy image** | Copies the current page as a picture, ready to paste into Claude or another AI chat. If the browser blocks the clipboard, it saves a PNG instead. |
 | **PNG** | Saves the current page (2× resolution, white background). |
 | **All pages** | Saves every page of the pad as one tall picture, with each page labeled. This is good for "here are my notes and my work." |
 | **Share** | On tablets and phones that support it, opens the share sheet. |
 
-## Saving your work
+## Saving your work (⚙ Settings)
 
-- Everything autosaves in your browser.
-- **Save** downloads the whole workspace (every pad and page) as a `.json` file. **Open** loads it back, on this device or another one.
+- **Autosave**:
+  - **On** (default): saves everything, pictures included, in this browser.
+  - **Ink only**: saves your drawing but not pasted pictures.
+  - **Off**: nothing is kept in this browser. This is useful on a shared or school computer.
+- **Storage limit:** 100 MB by default. You can raise it to 200, 300 or 500 MB. A meter shows how much you're using.
+  - If a picture would go over the limit, it isn't autosaved. The ⚙ button turns red and the meter says why.
+  - Lowering the limit never deletes anything.
+- **Clear saved data** erases every pad, page and picture saved in this browser and starts fresh.
+  - It asks twice: **Yes, erase / No**, with a **Save a copy first** link.
+  - Tapping anywhere else, or waiting a few seconds, cancels it. The **Clear**, **Delete page** and **Close** buttons work the same way.
+- **Save** downloads the whole workspace, pictures included, as a `.json` file. **Open** loads it back, on this device or another one. A red dot on **Save** means there are changes you haven't saved to a file.
+- The page warns you before closing if work would be lost, for example with autosave off.
+
+**On an iPad or iPhone:** open it from a Home Screen icon (**Share → Add to Home Screen**). Safari can delete data saved by websites after 7 days of not visiting them, but Home Screen web apps are exempt.
 
 ## Background
 
@@ -45,8 +74,7 @@ It combines ideas from two earlier projects:
 ## Ideas for later
 
 - Pinch to zoom and two-finger pan on a page
-- Copy a page from one pad to another
-- Lasso select and move
+- Copy a whole page from one pad to another
 
 ## License
 

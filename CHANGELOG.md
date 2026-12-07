@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.0
+- **Select (⬚):** lasso or tap to select strokes and pictures. Move them by dragging, resize them with the corner square, and use the Cut / Copy / Delete bar.
+- **Paste (📋)** onto any page of any pad, shrunk to fit if needed. Ctrl/⌘+C, X, V and Delete work too.
+- **Stroke eraser (⌧)** removes whole strokes. The regular eraser is now 🧽.
+- **Pictures (📷 or Ctrl/⌘+V):** shrunk to 2000 px max and compressed, placed under the ink so the eraser can't rub them out. A page with a picture locks its size like ink does.
+- **Undo works on whole actions** (stroke, move, cut, paste, clear) and keeps up to 100 steps per page.
+- **Autosave moved to the browser's larger storage (IndexedDB)**, with a setting for **On / Ink only / Off**.
+- **Storage limit** of 100 MB by default, adjustable up to 500 MB, with a meter. A picture over the limit isn't autosaved, and lowering the limit never deletes anything.
+- **Clear saved data** in ⚙ Settings, with two-step confirm and a "Save a copy first" link.
+- The two-step **Clear / Delete page / Close** buttons now also cancel when you tap anywhere else.
+- **Save** files now include pictures. Files from 1.0 still open.
+- A red dot on **Save** shows unsaved changes. The page warns before closing if work would be lost.
+- The page's Copy button is renamed **Copy image** so it isn't confused with copying a selection.
+
 ## 1.0.0
 - First version: up to 5 floating pads, each with up to 5 pages.
 - Page size: S / M / L or a custom size set by dragging the ◢ corner. The size locks once the page has ink and unlocks when it's cleared.
