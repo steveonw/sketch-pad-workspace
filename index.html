@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Sketch Pads</title>
+<style>
+:root{--bg:#e8ecf2;--win:#fff;--line:#d3dae5;--ink:#1f2937;--accent:#2563eb;--muted:#6b7280;--bar:#f6f8fb;--lock:#b45309}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:14px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);-webkit-user-select:none;user-select:none;overscroll-behavior:none;-webkit-touch-callout:none}
+button,select{font:inherit;border:1px solid var(--line);background:#fff;border-radius:7px;padding:4px 9px;min-height:32px;cursor:pointer;color:var(--ink);touch-action:manipulation}
+button:hover:not(:disabled){background:#eef2f7}
+button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+button:disabled{opacity:.38;cursor:default}
+button.warn,button.warn:hover{background:#dc2626;color:#fff;border-color:#dc2626}
+.spacer{flex:1}
+#top{position:fixed;left:0;right:0;top:0;height:48px;display:flex;align-items:center;gap:6px;padding:0 10px;background:#fff;border-bottom:1px solid var(--line);z-index:900000}
+#top h1{font-size:15px;margin:0 6px 0 0;white-space:nowrap}
+#top .count{color:var(--muted);font-size:12px;white-space:nowrap}
+#top label{font-size:12px;color:var(--muted);white-space:nowrap}
+#desk{position:fixed;left:0;right:0;top:48px;bottom:46px;overflow:hidden}
+#dock{position:fixed;left:0;right:0;bottom:0;height:46px;display:flex;align-items:center;gap:6px;padding:0 10px;background:#fff;border-top:1px solid var(--line);z-index:900000;overflow-x:auto;white-space:nowrap}
+#dock .hint{color:var(--muted);font-size:12px}
+.chip{background:#eef2ff;border-color:#c7d2fe}
+.pad{position:absolute;background:var(--win);border:1px solid #b6c0ce;border-radius:10px;box-shadow:0 6px 24px rgba(15,23,42,.16);display:flex;flex-direction:column;overflow:hidden}
+.pad.active{border-color:var(--accent);box-shadow:0 8px 30px rgba(37,99,235,.25)}
+.pad.pinned .title{background:#fef3c7}
+.title{display:flex;align-items:center;gap:4px;padding:4px 6px;background:var(--bar);border-bottom:1px solid var(--line);cursor:grab;touch-action:none}
+.title:active{cursor:grabbing}
+.title .name{flex:1;min-width:50px;border:1px solid transparent;background:transparent;font:inherit;font-weight:600;padding:4px 6px;border-radius:6px;color:var(--ink);-webkit-user-select:text;user-select:text}
+.title .name:focus{border-color:var(--line);background:#fff;outline:none}
+.pad button,.pad select{min-height:30px;padding:2px 8px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:4px 6px;background:var(--bar)}
+.tools{border-bottom:1px solid var(--line)}
+.foot{border-top:1px solid var(--line);font-size:12px;padding-right:26px}
+.pno{font-size:12px;color:var(--muted);min-width:34px;text-align:center}
+.sep{width:1px;height:22px;background:var(--line);margin:0 2px}
+.pad .sw{width:24px;height:24px;min-height:24px;padding:0;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #c3cad6}
+.pad .sw.on{box-shadow:0 0 0 2px var(--accent)}
+.stage{position:relative;align-self:center;margin:6px;box-shadow:0 0 0 1px var(--line);background:#fff}
+.stage canvas{position:absolute;left:0;top:0;touch-action:none}
+.pad.pinned .stage canvas.ink{cursor:not-allowed}
+.stage canvas.ink{cursor:crosshair}
+.lock{color:var(--muted);white-space:nowrap}
+.lock.locked{color:var(--lock);font-weight:600}
+.grip{position:absolute;right:0;bottom:0;width:24px;height:24px;cursor:nwse-resize;touch-action:none;
+  background:linear-gradient(135deg,transparent 46%,#8a96a8 46%,#8a96a8 54%,transparent 54%,transparent 66%,#8a96a8 66%,#8a96a8 74%,transparent 74%)}
+.grip.hide{display:none}
+#toast{position:fixed;left:50%;bottom:58px;transform:translateX(-50%);background:#111827;color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;z-index:999999;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+#toast.show{opacity:.94}
+#help{position:fixed;right:10px;top:56px;width:min(380px,92vw);background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:12px 16px;z-index:950000;font-size:13px;line-height:1.45;display:none;-webkit-user-select:text;user-select:text}
+#help.show{display:block}
+#help h2{font-size:15px;margin:0 0 6px}
+#help ul{margin:0;padding-left:18px}
+@media (max-width:640px){#top h1{display:none}}
+@media print{#top,#dock{display:none}}
+</style>
+</head>
+<body>
+<div id="top">
+  <h1>✏️ Sketch Pads</h1>
+  <button id="newPad">＋ New pad</button>
+  <span class="count" id="count"></span>
+  <button id="tile" title="Line up all open pads">Tile</button>
+  <label>Pen only
+    <select id="penOnly" title="Stop your hand from drawing when you use a stylus">
+      <option value="auto">Auto</option><option value="on">On</option><option value="off">Off</option>
+    </select></label>
+  <span class="spacer"></span>
+  <button id="saveWs" title="Save every pad and page to a file">Save</button>
+  <button id="openWs" title="Open a saved file">Open</button>
+  <button id="helpBtn" title="Tips">?</button>
+  <input type="file" id="fileIn" accept=".json,application/json" hidden>
+</div>
+<div id="desk"></div>
+<div id="dock"></div>
+<div id="toast"></div>
+<div id="help">
+  <h2>Tips</h2>
+  <ul>
+    <li><b>Page size:</b> pick S, M or L, or drag the ◢ corner to any size. The page is <b>unlocked</b> until you draw on it.</li>
+    <li><b>Lock:</b> once there's ink, the page size locks 🔒. Moving or minimizing the pad can't smear it. Clear the page to unlock it.</li>
+    <li><b>Pads and pages:</b> up to 5 pads, with up to 5 pages each. Use ◀ ▶ ＋ to change or add pages.</li>
+    <li><b>📌 Pin:</b> keeps a pad on top and read-only, so it works as a reference page while you draw in another pad.</li>
+    <li><b>Copy</b> puts the current page on your clipboard, ready to paste into an AI chat. <b>All pages</b> saves every page of the pad as one tall picture.</li>
+    <li><b>Pen only:</b> on <i>Auto</i>, finger touches stop drawing once your stylus is used.</li>
+    <li>Your work autosaves in this browser. Use <b>Save</b> to keep a file or move it to another device.</li>
+    <li>Ctrl/⌘+Z undoes and Ctrl/⌘+Y redoes on the active pad.</li>
+  </ul>
+</div>
+<script>
+(() => {
+'use strict';
+const MAX_PADS = 5, MAX_PAGES = 5, KEY = 'sketchpads.v1';
+const SIZES = { S: [360, 260], M: [560, 400], L: [800, 560] };
+const MIN_W = 160, MIN_H = 120;
+const COLORS = ['#111827', '#2563eb', '#dc2626', '#16a34a', '#9333ea', '#f59e0b'];
+const WIDTHS = [['Fine', 2], ['Med', 3.5], ['Bold', 6]];
+const $ = (s, r = document) => r.querySelector(s);
+const desk = $('#desk'), dock = $('#dock');
+
+let state = { penOnly: 'auto', pads: [] };
+let penSeen = false, zTop = 10, activeId = null;
+const views = new Map();
+const redoMap = new WeakMap();
+const redoOf = pg => { let r = redoMap.get(pg); if (!r) { r = []; redoMap.set(pg, r); } return r; };
+const uid = () => Math.random().toString(36).slice(2, 10);
+const r1 = v => Math.round(v * 10) / 10;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/* ---------- model ---------- */
+function newPage(w = SIZES.M[0], h = SIZES.M[1], paper = 'plain') { return { w, h, paper, strokes: [] }; }
+function nextName() {
+  for (let i = 1; ; i++) if (!state.pads.some(p => p.name === 'Pad ' + i)) return 'Pad ' + i;
+}
+function newPad() {
+  const n = state.pads.length;
+  return { id: uid(), name: nextName(), x: 16 + n * 34, y: 12 + n * 30, min: false, pinned: false, cur: 0,
+           tool: 'pen', color: COLORS[0], width: 3.5, pages: [newPage()] };
+}
+const page = pad => pad.pages[pad.cur];
+function visible(pg) {
+  let st = 0;
+  for (let i = pg.strokes.length - 1; i >= 0; i--) if (pg.strokes[i].t === 'clear') { st = i + 1; break; }
+  return pg.strokes.slice(st);
+}
+const hasInk = pg => visible(pg).some(s => s.t !== 'erase');
+const isLocked = hasInk;
+
+/* ---------- drawing ---------- */
+function styleFor(g, s) {
+  g.globalCompositeOperation = s.t === 'erase' ? 'destination-out' : 'source-over';
+  g.strokeStyle = g.fillStyle = s.t === 'erase' ? '#000' : s.c;
+  g.lineWidth = s.w; g.lineCap = 'round'; g.lineJoin = 'round';
+}
+function strokePath(g, s) {
+  const p = s.p, n = p.length / 2;
+  if (n < 1) return;
+  styleFor(g, s);
+  g.beginPath();
+  if (n === 1) { g.arc(p[0], p[1], s.w / 2, 0, Math.PI * 2); g.fill(); return; }
+  g.moveTo(p[0], p[1]);
+  if (s.t === 'line' || n === 2) { g.lineTo(p[2], p[3]); g.stroke(); return; }
+  g.lineTo((p[0] + p[2]) / 2, (p[1] + p[3]) / 2);
+  for (let i = 1; i < n - 1; i++) {
+    g.quadraticCurveTo(p[2 * i], p[2 * i + 1], (p[2 * i] + p[2 * i + 2]) / 2, (p[2 * i + 1] + p[2 * i + 3]) / 2);
+  }
+  g.lineTo(p[2 * n - 2], p[2 * n - 1]);
+  g.stroke();
+}
+// draws only the newest piece of a freehand stroke while the pen is moving (matches strokePath)
+function strokeTail(g, s) {
+  const p = s.p, n = p.length / 2;
+  if (n < 2) return;
+  styleFor(g, s);
+  g.beginPath();
+  if (n === 2) { g.moveTo(p[0], p[1]); g.lineTo((p[0] + p[2]) / 2, (p[1] + p[3]) / 2); g.stroke(); return; }
+  const i = n - 2;
+  g.moveTo((p[2 * i - 2] + p[2 * i]) / 2, (p[2 * i - 1] + p[2 * i + 1]) / 2);
+  g.quadraticCurveTo(p[2 * i], p[2 * i + 1], (p[2 * i] + p[2 * i + 2]) / 2, (p[2 * i + 1] + p[2 * i + 3]) / 2);
+  g.stroke();
+}
+function drawInk(g, pg, extra) {
+  for (const s of visible(pg)) strokePath(g, s);
+  if (extra) strokePath(g, extra);
+  g.globalCompositeOperation = 'source-over';
+}
+function drawPaper(g, pg) {
+  const { w, h, paper } = pg;
+  g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+  g.lineWidth = 1;
+  const hl = (y, c) => { g.strokeStyle = c; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); };
+  const vl = (x, c) => { g.strokeStyle = c; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); };
+  if (paper === 'graph') {
+    for (let x = 25; x < w; x += 25) vl(x + .5, x % 125 === 0 ? '#b9cfe9' : '#e0e9f5');
+    for (let y = 25; y < h; y += 25) hl(y + .5, y % 125 === 0 ? '#b9cfe9' : '#e0e9f5');
+  } else if (paper === 'lined') {
+    for (let y = 48; y < h; y += 32) hl(y + .5, '#cbdcf0');
+    vl(56.5, '#f0bcbc');
+  } else if (paper === 'dots') {
+    g.fillStyle = '#b3bfcf';
+    for (let x = 25; x < w; x += 25) for (let y = 25; y < h; y += 25) { g.beginPath(); g.arc(x, y, 1.4, 0, Math.PI * 2); g.fill(); }
+  }
+}
+
+/* ---------- pad windows ---------- */
+function buildPad(pad) {
+  const el = document.createElement('div');
+  el.className = 'pad';
+  el.innerHTML = `
+  <div class="title">
+    <input class="name" maxlength="40" aria-label="Pad name">
+    <button data-a="prev" title="Previous page">◀</button><span class="pno"></span><button data-a="next" title="Next page">▶</button>
+    <button data-a="addpg" title="Add a page">＋</button><button data-a="delpg" title="Delete this page">🗑</button>
+    <span class="sep"></span>
+    <button data-a="pin" title="Pin: keep on top and read-only">📌</button>
+    <button data-a="min" title="Minimize">—</button>
+    <button data-a="close" title="Close pad">✕</button>
+  </div>
+  <div class="row tools">
+    <button data-tool="pen" title="Pen">✏️</button><button data-tool="line" title="Straight line">╱</button><button data-tool="erase" title="Eraser">⌫</button>
+    <span class="sep"></span>
+    ${COLORS.map(c => `<button class="sw" data-color="${c}" style="background:${c}" title="Color"></button>`).join('')}
+    <span class="sep"></span>
+    ${WIDTHS.map(([n, w]) => `<button data-width="${w}">${n}</button>`).join('')}
+    <span class="sep"></span>
+    <button data-a="undo" title="Undo">↶</button><button data-a="redo" title="Redo">↷</button>
+    <select data-a="paper" title="Paper"><option value="plain">Plain</option><option value="graph">Graph</option><option value="lined">Lined</option><option value="dots">Dots</option></select>
+    <button data-a="clear" title="Clear this page">Clear</button>
+  </div>
+  <div class="stage"><canvas class="paper"></canvas><canvas class="ink"></canvas></div>
+  <div class="row foot">
+    ${Object.keys(SIZES).map(k => `<button data-size="${k}" title="${SIZES[k].join('×')}">${k}</button>`).join('')}
+    <span class="lock"></span><span class="spacer"></span>
+    <button data-a="copy" title="Copy this page as a picture">Copy</button>
+    <button data-a="png" title="Save this page as PNG">PNG</button>
+    <button data-a="share" title="Share this page" hidden>Share</button>
+    <button data-a="export" title="Save every page of this pad as one picture">All pages</button>
+  </div>
+  <div class="grip" title="Drag to set the page size (before you draw)"></div>`;
+  desk.appendChild(el);
+  const v = {
+    el, stage: $('.stage', el), paperCv: $('canvas.paper', el), inkCv: $('canvas.ink', el),
+    grip: $('.grip', el), name: $('.name', el), s: 1, k: 1, chromeH: 170, cur: null, ptr: null
+  };
+  v.paperCtx = v.paperCv.getContext('2d');
+  v.inkCtx = v.inkCv.getContext('2d');
+  views.set(pad.id, v);
+  if (canShareFiles) $('[data-a=share]', el).hidden = false;
+
+  v.name.value = pad.name;
+  v.name.addEventListener('input', () => { pad.name = v.name.value; renderDock(); save(); });
+  v.name.addEventListener('keydown', e => { if (e.key === 'Enter') v.name.blur(); });
+
+  el.addEventListener('pointerdown', () => activate(pad), true);
+  el.addEventListener('click', e => onClick(pad, e));
+  $('[data-a=paper]', el).addEventListener('change', e => { page(pad).paper = e.target.value; renderPaper(pad); save(); });
+
+  // move the window by its title bar
+  const title = $('.title', el);
+  title.addEventListener('pointerdown', e => {
+    if (e.target.closest('input,button')) return;
+    e.preventDefault();
+    title.setPointerCapture(e.pointerId);
+    const sx = e.clientX - pad.x, sy = e.clientY - pad.y;
+    const mv = ev => { pad.x = ev.clientX - sx; pad.y = ev.clientY - sy; place(pad); };
+    const up = () => { title.removeEventListener('pointermove', mv); title.removeEventListener('pointerup', up); title.removeEventListener('pointercancel', up); save(); };
+    title.addEventListener('pointermove', mv); title.addEventListener('pointerup', up); title.addEventListener('pointercancel', up);
+  });
+
+  // resize the page (only while it has no ink)
+  v.grip.addEventListener('pointerdown', e => {
+    e.preventDefault(); e.stopPropagation();
+    const pg = page(pad);
+    if (isLocked(pg)) { toast('This page is locked 🔒 because it has ink. Clear it to resize.'); return; }
+    v.grip.setPointerCapture(e.pointerId);
+    const st = { x: e.clientX, y: e.clientY, w: pg.w * v.s, h: pg.h * v.s };
+    const mv = ev => {
+      const a = avail(v);
+      pg.w = Math.round(clamp(st.w + ev.clientX - st.x, MIN_W, a.w));
+      pg.h = Math.round(clamp(st.h + ev.clientY - st.y, MIN_H, a.h));
+      layout(pad);
+    };
+    const up = () => { v.grip.removeEventListener('pointermove', mv); v.grip.removeEventListener('pointerup', up); v.grip.removeEventListener('pointercancel', up); save(); };
+    v.grip.addEventListener('pointermove', mv); v.grip.addEventListener('pointerup', up); v.grip.addEventListener('pointercancel', up);
+  });
+
+  // drawing
+  const cv = v.inkCv;
+  const pt = e => {
+    const r = cv.getBoundingClientRect(), pg = page(pad);
+    return [r1((e.clientX - r.left) / r.width * pg.w), r1((e.clientY - r.top) / r.height * pg.h)];
+  };
+  cv.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'pen' && !penSeen) {
+      penSeen = true;
+      if (state.penOnly === 'auto') toast('Stylus detected. Finger touches won’t draw now (Pen only: Auto).');
+    }
+    if (v.cur) return;                                  // already drawing (palm or second finger)
+    if (e.pointerType === 'touch' && (state.penOnly === 'on' || (state.penOnly === 'auto' && penSeen))) return;
+    if (e.button > 0) return;
+    if (pad.pinned) { toast('This pad is pinned (read-only). Tap 📌 to unpin and draw.'); return; }
+    e.preventDefault();
+    cv.setPointerCapture(e.pointerId);
+    v.ptr = e.pointerId;
+    const [x, y] = pt(e);
+    const w = pad.tool === 'erase' ? Math.max(14, pad.width * 5) : pad.width;
+    v.cur = { t: pad.tool, c: pad.color, w, p: pad.tool === 'line' ? [x, y, x, y] : [x, y] };
+    if (pad.tool !== 'line') { strokePath(v.inkCtx, v.cur); v.inkCtx.globalCompositeOperation = 'source-over'; }
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!v.cur || e.pointerId !== v.ptr) return;
+    e.preventDefault();
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    const s = v.cur, minD = 0.8 / v.s;
+    for (const ev of (evs.length ? evs : [e])) {
+      const [x, y] = pt(ev);
+      if (s.t === 'line') { s.p[2] = x; s.p[3] = y; continue; }
+      const n = s.p.length;
+      if (Math.hypot(x - s.p[n - 2], y - s.p[n - 1]) < minD) continue;
+      s.p.push(x, y);
+      strokeTail(v.inkCtx, s);
+    }
+    v.inkCtx.globalCompositeOperation = 'source-over';
+    if (s.t === 'line') renderInk(pad);
+  });
+  const finish = e => {
+    if (!v.cur || e.pointerId !== v.ptr) return;
+    const s = v.cur, pg = page(pad);
+    v.cur = null; v.ptr = null;
+    const wasLocked = isLocked(pg);
+    if (!(s.t === 'line' && s.p[0] === s.p[2] && s.p[1] === s.p[3])) {
+      pg.strokes.push(s);
+      redoOf(pg).length = 0;
+    }
+    renderInk(pad);
+    if (isLocked(pg) !== wasLocked) { updateUI(pad); if (!wasLocked) toast('Page locked 🔒 at ' + pg.w + '×' + pg.h); }
+    else updateUI(pad);
+    save();
+  };
+  cv.addEventListener('pointerup', finish);
+  cv.addEventListener('pointercancel', finish);
+  return v;
+}
+
+function onClick(pad, e) {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  const v = views.get(pad.id), pg = page(pad), d = b.dataset;
+  if (d.tool) { pad.tool = d.tool; updateUI(pad); save(); return; }
+  if (d.color) { pad.color = d.color; if (pad.tool === 'erase') pad.tool = 'pen'; updateUI(pad); save(); return; }
+  if (d.width) { pad.width = +d.width; updateUI(pad); save(); return; }
+  if (d.size) {
+    if (isLocked(pg)) { toast('This page is locked 🔒. Clear it to change its size.'); return; }
+    [pg.w, pg.h] = SIZES[d.size]; layout(pad); save(); return;
+  }
+  switch (d.a) {
+    case 'prev': if (pad.cur > 0) { pad.cur--; layout(pad); save(); } break;
+    case 'next': if (pad.cur < pad.pages.length - 1) { pad.cur++; layout(pad); save(); } break;
+    case 'addpg':
+      if (pad.pages.length >= MAX_PAGES) { toast('5 pages is the most a pad can have.'); break; }
+      pad.pages.splice(pad.cur + 1, 0, newPage(pg.w, pg.h, pg.paper)); pad.cur++; layout(pad); save(); break;
+    case 'delpg':
+      if (!confirmTap(b, 'Delete?')) break;
+      if (pad.pages.length === 1) { pad.pages[0] = newPage(pg.w, pg.h, pg.paper); }
+      else { pad.pages.splice(pad.cur, 1); pad.cur = Math.min(pad.cur, pad.pages.length - 1); }
+      layout(pad); save(); break;
+    case 'undo': undo(pad); break;
+    case 'redo': redo(pad); break;
+    case 'clear':
+      if (!visible(pg).length) break;
+      if (!confirmTap(b, 'Clear?')) break;
+      pg.strokes.push({ t: 'clear', c: '#000', w: 0, p: [] }); redoOf(pg).length = 0;
+      renderInk(pad); updateUI(pad); save(); toast('Page cleared and unlocked (↶ brings it back)'); break;
+    case 'pin': pad.pinned = !pad.pinned; activate(pad); updateUI(pad); save();
+      toast(pad.pinned ? 'Pinned: stays on top and is read-only' : 'Unpinned'); break;
+    case 'min': pad.min = true; v.el.style.display = 'none'; renderDock(); save(); break;
+    case 'close':
+      if (pad.pages.some(hasInk) && !confirmTap(b, 'Close?')) break;
+      closePad(pad); break;
+    case 'copy': copyImage(pageCanvas(pg), fileBase(pad) + '-page' + (pad.cur + 1)); break;
+    case 'png': pageCanvas(pg).toBlob(bl => download(bl, fileBase(pad) + '-page' + (pad.cur + 1) + '.png'), 'image/png'); break;
+    case 'share': shareImage(pageCanvas(pg), fileBase(pad) + '-page' + (pad.cur + 1) + '.png', pad.name); break;
+    case 'export': padCanvas(pad).toBlob(bl => download(bl, fileBase(pad) + '-all-pages.png'), 'image/png'); break;
+  }
+}
+
+function undo(pad) {
+  const pg = page(pad); if (!pg.strokes.length) return;
+  redoOf(pg).push(pg.strokes.pop()); renderInk(pad); updateUI(pad); save();
+}
+function redo(pad) {
+  const pg = page(pad), r = redoOf(pg); if (!r.length) return;
+  pg.strokes.push(r.pop()); renderInk(pad); updateUI(pad); save();
+}
+
+function confirmTap(b, label) {
+  if (b.dataset.armed) {
+    clearTimeout(+b.dataset.armed); delete b.dataset.armed;
+    b.classList.remove('warn'); b.textContent = b.dataset.orig; return true;
+  }
+  b.dataset.orig = b.textContent; b.textContent = label; b.classList.add('warn');
+  b.dataset.armed = setTimeout(() => { delete b.dataset.armed; b.classList.remove('warn'); b.textContent = b.dataset.orig; }, 2500);
+  return false;
+}
+
+function avail(v) {
+  return { w: Math.max(MIN_W, desk.clientWidth - 16 - 14), h: Math.max(MIN_H, desk.clientHeight - 12 - v.chromeH) };
+}
+function layout(pad) {
+  const v = views.get(pad.id), pg = page(pad);
+  if (pad.min) { v.el.style.display = 'none'; return; }
+  v.el.style.display = 'flex';
+  const a = avail(v);
+  const s = Math.min(1, a.w / pg.w, a.h / pg.h);
+  const dw = Math.max(1, Math.round(pg.w * s)), dh = Math.max(1, Math.round(pg.h * s));
+  const dpr = window.devicePixelRatio || 1;
+  v.s = s; v.k = dw * dpr / pg.w;
+  v.stage.style.width = dw + 'px'; v.stage.style.height = dh + 'px';
+  for (const c of [v.paperCv, v.inkCv]) {
+    c.width = Math.round(dw * dpr); c.height = Math.round(dh * dpr);
+    c.style.width = dw + 'px'; c.style.height = dh + 'px';
+  }
+  v.el.style.width = Math.max(dw + 14, 340) + 'px';
+  renderPaper(pad); renderInk(pad); updateUI(pad);
+  v.chromeH = v.el.offsetHeight - dh;
+  place(pad);
+}
+function place(pad) {
+  const v = views.get(pad.id); if (pad.min) return;
+  const W = v.el.offsetWidth, dw = desk.clientWidth, dh = desk.clientHeight;
+  pad.x = Math.round(clamp(pad.x, Math.min(0, 90 - W), Math.max(0, dw - 90)));
+  pad.y = Math.round(clamp(pad.y, 0, Math.max(0, dh - 40)));
+  v.el.style.left = pad.x + 'px'; v.el.style.top = pad.y + 'px';
+}
+function renderPaper(pad) {
+  const v = views.get(pad.id), g = v.paperCtx;
+  g.setTransform(v.k, 0, 0, v.k, 0, 0); drawPaper(g, page(pad));
+}
+function renderInk(pad) {
+  const v = views.get(pad.id), g = v.inkCtx;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, v.inkCv.width, v.inkCv.height);
+  g.setTransform(v.k, 0, 0, v.k, 0, 0);
+  drawInk(g, page(pad), v.cur && v.cur.t === 'line' ? v.cur : null);
+}
+function updateUI(pad) {
+  const v = views.get(pad.id), el = v.el, pg = page(pad), lk = isLocked(pg);
+  if (document.activeElement !== v.name) v.name.value = pad.name;
+  $('.pno', el).textContent = (pad.cur + 1) + '/' + pad.pages.length;
+  $('[data-a=prev]', el).disabled = pad.cur === 0;
+  $('[data-a=next]', el).disabled = pad.cur >= pad.pages.length - 1;
+  $('[data-a=addpg]', el).disabled = pad.pages.length >= MAX_PAGES;
+  $('[data-a=undo]', el).disabled = !pg.strokes.length;
+  $('[data-a=redo]', el).disabled = !redoOf(pg).length;
+  el.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === pad.tool));
+  el.querySelectorAll('[data-color]').forEach(b => b.classList.toggle('on', b.dataset.color === pad.color));
+  el.querySelectorAll('[data-width]').forEach(b => b.classList.toggle('on', +b.dataset.width === pad.width));
+  el.querySelectorAll('[data-size]').forEach(b => {
+    const [w, h] = SIZES[b.dataset.size];
+    b.disabled = lk; b.classList.toggle('on', w === pg.w && h === pg.h);
+  });
+  $('[data-a=paper]', el).value = pg.paper;
+  $('[data-a=pin]', el).classList.toggle('on', pad.pinned);
+  el.classList.toggle('pinned', pad.pinned);
+  const lock = $('.lock', el);
+  lock.classList.toggle('locked', lk);
+  lock.textContent = lk ? `🔒 Locked ${pg.w}×${pg.h}` : `Unlocked ${pg.w}×${pg.h} · drag ◢ to size`;
+  v.grip.classList.toggle('hide', lk || pad.pinned);
+}
+function activate(pad) {
+  activeId = pad.id;
+  for (const p of state.pads) {
+    const v = views.get(p.id); if (!v) continue;
+    v.el.classList.toggle('active', p.id === pad.id);
+  }
+  zTop++;
+  restack(pad);
+}
+function restack(top) {
+  for (const p of state.pads) {
+    const v = views.get(p.id); if (!v) continue;
+    if (p === top) v.el.dataset.z = zTop;
+    v.el.style.zIndex = (p.pinned ? 500000 : 0) + (+v.el.dataset.z || 1);
+  }
+}
+function closePad(pad) {
+  const v = views.get(pad.id); v.el.remove(); views.delete(pad.id);
+  state.pads = state.pads.filter(p => p !== pad);
+  if (activeId === pad.id) activeId = null;
+  renderTop(); renderDock(); save();
+}
+function addPad() {
+  if (state.pads.length >= MAX_PADS) { toast('5 pads is the most at once. Close or reuse one.'); return; }
+  const pad = newPad();
+  const a = avail({ chromeH: 170 });
+  pad.pages[0].w = Math.min(SIZES.M[0], a.w); pad.pages[0].h = Math.min(SIZES.M[1], a.h);
+  state.pads.push(pad); buildPad(pad); layout(pad); activate(pad); renderTop(); renderDock(); save();
+}
+function tile() {
+  const open = state.pads.filter(p => !p.min); let x = 8, y = 8, rowH = 0;
+  const dw = desk.clientWidth;
+  for (const p of open) {
+    const v = views.get(p.id), w = v.el.offsetWidth, h = v.el.offsetHeight;
+    if (x > 8 && x + w > dw - 8) { x = 8; y += rowH + 8; rowH = 0; }
+    p.x = x; p.y = y; place(p); x += w + 8; rowH = Math.max(rowH, h);
+  }
+  if (open.length && y + rowH > desk.clientHeight) toast('Not everything fits on screen. Minimize a pad or use smaller pages.');
+  save();
+}
+function renderTop() {
+  $('#count').textContent = state.pads.length + '/' + MAX_PADS + ' pads';
+  $('#newPad').disabled = state.pads.length >= MAX_PADS;
+  $('#penOnly').value = state.penOnly;
+}
+function renderDock() {
+  dock.innerHTML = '';
+  const mins = state.pads.filter(p => p.min);
+  if (!mins.length) { dock.innerHTML = '<span class="hint">Minimized pads show up here.</span>'; return; }
+  for (const p of mins) {
+    const b = document.createElement('button'); b.className = 'chip';
+    b.textContent = '▢ ' + (p.name || 'Pad') + (p.pages.some(hasInk) ? ' ✏️' : '');
+    b.onclick = () => { p.min = false; layout(p); activate(p); renderDock(); save(); };
+    dock.appendChild(b);
+  }
+}
+
+/* ---------- export ---------- */
+const EXPORT_SCALE = 2;
+function pageCanvas(pg, k = EXPORT_SCALE) {
+  const c = document.createElement('canvas');
+  c.width = Math.round(pg.w * k); c.height = Math.round(pg.h * k);
+  const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); drawPaper(g, pg);
+  const ink = document.createElement('canvas'); ink.width = c.width; ink.height = c.height;
+  const h = ink.getContext('2d'); h.setTransform(k, 0, 0, k, 0, 0); drawInk(h, pg);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(ink, 0, 0);
+  return c;
+}
+function padCanvas(pad, k = EXPORT_SCALE) {
+  let list = pad.pages.map((p, i) => [p, i]).filter(([p]) => hasInk(p));
+  if (!list.length) list = pad.pages.map((p, i) => [p, i]);
+  const head = 34, gap = 14;
+  const W = Math.max(...list.map(([p]) => p.w));
+  const H = list.reduce((t, [p]) => t + head + p.h + gap, 0);
+  const c = document.createElement('canvas'); c.width = Math.round(W * k); c.height = Math.round(H * k);
+  const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0);
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  let y = 0;
+  for (const [p, i] of list) {
+    g.fillStyle = '#111827'; g.font = '600 16px system-ui,-apple-system,Segoe UI,sans-serif';
+    g.fillText(`${pad.name || 'Pad'} · page ${i + 1} of ${pad.pages.length}`, 8, y + 23);
+    y += head;
+    g.drawImage(pageCanvas(p, k), 0, y, p.w, p.h);
+    g.strokeStyle = '#cbd5e1'; g.lineWidth = 1; g.strokeRect(0.5, y + 0.5, p.w - 1, p.h - 1);
+    y += p.h + gap;
+  }
+  return c;
+}
+function fileBase(pad) {
+  return ((pad.name || 'pad').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().replace(/\s+/g, '-')) || 'pad';
+}
+function download(blob, name) {
+  if (!blob) { toast('Could not make the picture.'); return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+async function copyImage(c, base) {
+  const blobP = new Promise(r => c.toBlob(r, 'image/png'));
+  try {
+    if (!navigator.clipboard || !window.ClipboardItem) throw new Error('no clipboard');
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blobP })]);
+    toast('Copied. Paste it into your AI chat or a message.');
+  } catch (e) {
+    download(await blobP, base + '.png');
+    toast('Copying isn’t allowed here, so it was saved as a PNG instead.');
+  }
+}
+let canShareFiles = false;
+try { canShareFiles = !!(navigator.canShare && navigator.canShare({ files: [new File([''], 'a.png', { type: 'image/png' })] })); } catch (e) {}
+async function shareImage(c, name, title) {
+  const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+  try { await navigator.share({ files: [new File([blob], name, { type: 'image/png' })], title }); }
+  catch (e) { if (e && e.name !== 'AbortError') { download(blob, name); toast('Sharing didn’t work, so it was saved instead.'); } }
+}
+
+/* ---------- save / load ---------- */
+let saveTimer = null, warnedStore = false;
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); }
+    catch (e) { if (!warnedStore) { warnedStore = true; toast('Autosave isn’t working here (storage full or blocked). Use Save to keep a file.'); } }
+  }, 350);
+}
+function sanitize(o) {
+  if (!o || !Array.isArray(o.pads)) throw new Error('not a sketch pads file');
+  const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
+  const out = { penOnly: ['auto', 'on', 'off'].includes(o.penOnly) ? o.penOnly : 'auto', pads: [] };
+  for (const p of o.pads.slice(0, MAX_PADS)) {
+    const pages = (Array.isArray(p.pages) ? p.pages : []).slice(0, MAX_PAGES).map(g => ({
+      w: Math.round(clamp(num(g.w, 560), MIN_W, 4000)), h: Math.round(clamp(num(g.h, 400), MIN_H, 4000)),
+      paper: ['plain', 'graph', 'lined', 'dots'].includes(g.paper) ? g.paper : 'plain',
+      strokes: (Array.isArray(g.strokes) ? g.strokes : []).filter(s => s && ['pen', 'line', 'erase', 'clear'].includes(s.t))
+        .map(s => ({ t: s.t, c: typeof s.c === 'string' && /^#[0-9a-f]{3,8}$/i.test(s.c) ? s.c : '#111827', w: num(s.w, 3), p: Array.isArray(s.p) ? s.p.filter(n => typeof n === 'number') : [] }))
+    }));
+    if (!pages.length) pages.push(newPage());
+    out.pads.push({
+      id: uid(), name: String(p.name || 'Pad').slice(0, 40), x: num(p.x, 20), y: num(p.y, 20), min: !!p.min, pinned: !!p.pinned,
+      cur: clamp(Math.round(num(p.cur, 0)), 0, pages.length - 1),
+      tool: ['pen', 'line', 'erase'].includes(p.tool) ? p.tool : 'pen',
+      color: COLORS.includes(p.color) ? p.color : COLORS[0],
+      width: WIDTHS.some(w => w[1] === p.width) ? p.width : 3.5, pages
+    });
+  }
+  return out;
+}
+function loadState(o) {
+  for (const v of views.values()) v.el.remove();
+  views.clear(); state = o; activeId = null;
+  for (const p of state.pads) buildPad(p);
+  for (const p of state.pads) layout(p);
+  const first = state.pads.find(p => !p.min); if (first) activate(first);
+  renderTop(); renderDock();
+}
+
+/* ---------- top bar ---------- */
+$('#newPad').onclick = addPad;
+$('#tile').onclick = tile;
+$('#penOnly').onchange = e => { state.penOnly = e.target.value; save(); };
+$('#helpBtn').onclick = () => $('#help').classList.toggle('show');
+$('#saveWs').onclick = () => {
+  const d = new Date(), stamp = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  download(new Blob([JSON.stringify(state)], { type: 'application/json' }), 'sketch-pads-' + stamp + '.json');
+};
+$('#openWs').onclick = () => $('#fileIn').click();
+$('#fileIn').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { loadState(sanitize(JSON.parse(await f.text()))); save(); toast('Opened ' + f.name); }
+  catch (err) { toast('That file couldn’t be opened: ' + err.message); }
+};
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#help,#helpBtn')) $('#help').classList.remove('show'); });
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input,select,textarea')) return;
+  const pad = state.pads.find(p => p.id === activeId); if (!pad || pad.min) return;
+  const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+  if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo(pad) : undo(pad); }
+  else if (mod && k === 'y') { e.preventDefault(); redo(pad); }
+});
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('contextmenu', e => { if (e.target.closest('canvas')) e.preventDefault(); });
+let rsT; window.addEventListener('resize', () => { clearTimeout(rsT); rsT = setTimeout(() => state.pads.forEach(layout), 120); });
+
+let toastT;
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+/* ---------- start ---------- */
+let saved = null;
+try { const raw = localStorage.getItem(KEY); if (raw) saved = sanitize(JSON.parse(raw)); } catch (e) { saved = null; }
+if (saved && saved.pads.length) loadState(saved);
+else { renderTop(); renderDock(); addPad(); }
+})();
+</script>
+</body>
+</html>
