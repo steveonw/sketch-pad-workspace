@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0
+- **Text boxes (T):** tap and type, wrapping to the box width, in the current color, in Small / Medium / Large text.
+- Edit by tapping with T or double-tapping with Select. Erasing all the words deletes the box.
+- Text sits under the ink (like pictures), so you can draw on it and the eraser leaves it alone. It locks the page size like ink does.
+- Works with Select (move, width handle, size menu), Cut / Copy / Paste, Delete, undo/redo, Clear, autosave, Save/Open, and all exports.
+- On tablets, the pad moves up while the on-screen keyboard would cover the box.
+
 ## 1.1.0
 - **Select (⬚):** lasso or tap to select strokes and pictures. Move them by dragging, resize them with the corner square, and use the Cut / Copy / Delete bar.
 - **Paste (📋)** onto any page of any pad, shrunk to fit if needed. Ctrl/⌘+C, X, V and Delete work too.

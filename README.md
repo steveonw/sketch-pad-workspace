@@ -15,15 +15,25 @@ It's one HTML file with no install, no account and no server. It works offline.
 
 - **Up to 5 floating pads at once.** Drag a pad by its title bar, rename it, minimize it to the bottom bar, or close it. **Tile** lines up all open pads.
 - **Up to 5 pages per pad.** Use ◀ ▶ ＋ 🗑 in the title bar. For example, keep notes on one page and refer to them while you work on another.
-- **Page size that locks.** Each page starts unlocked: pick **S / M / L**, or drag the ◢ corner to any size. Once the page has ink or a picture, its size locks 🔒, so moving, minimizing or resizing the window can't smear it. Clearing the page unlocks it, and ↶ brings everything back.
+- **Page size that locks.** Each page starts unlocked: pick **S / M / L**, or drag the ◢ corner to any size. Once the page has ink, text or a picture, its size locks 🔒, so moving, minimizing or resizing the window can't smear it. Clearing the page unlocks it, and ↶ brings everything back.
 - **Never smears.** Strokes are saved as points on the page, not as a bitmap, so the page always redraws sharp at any screen size.
 - **📌 Pin** keeps a pad on top and read-only, so it works as a reference sheet while you draw in another pad.
-- **Tools:** pen, straight line, eraser, stroke eraser, select, 6 colors, 3 widths, undo/redo (Ctrl/⌘+Z, Ctrl/⌘+Y), and plain, graph, lined or dot paper.
+- **Tools:** pen, straight line, text boxes, eraser, stroke eraser, select, 6 colors, 3 widths, undo/redo (Ctrl/⌘+Z, Ctrl/⌘+Y), and plain, graph, lined or dot paper.
 - **Pen only:** on *Auto*, finger and palm touches stop drawing once a stylus is used. You can also set it to *On* or *Off*.
+
+## Text boxes
+
+- **T** tool: tap the page and type. Tap anywhere else (or press Esc) to finish.
+- To edit, tap a text box with **T**, or double-tap it with **Select**. To delete one, erase all its words, or select it and choose **Delete**.
+- Text uses the current color. Pick **Small / Medium / Large text** from the size menu next to the line widths.
+- Long lines wrap to the box width. With **Select**, the corner square on a single text box changes its **width**, and the size menu changes its **text size**.
+- Text sits **under** your ink, like pictures do. You can circle or underline it, and the eraser won't wipe it.
+- On an iPad, Apple Pencil's Scribble can write into a text box: handwriting turns into typed text. The pad moves up if the on-screen keyboard would cover the box.
+- Text is stored as the words themselves, so it stays sharp at any size and adds almost nothing to storage.
 
 ## Select, cut, copy and paste
 
-- **⬚ Select:** draw a loop around some work to select it, or tap a single stroke or picture.
+- **⬚ Select:** draw a loop around some work to select it, or tap a single stroke, text box or picture.
   - Drag inside the dashed box to **move** it. Drag the corner square to **resize** it.
   - The black bar has **Cut**, **Copy**, **Delete** and **✓** (done).
 - **📋 Paste** puts what you cut or copied onto the current page, including on another pad or page. If it doesn't fit, it's shrunk to fit.

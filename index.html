@@ -6,6 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Sketch Pads</title>
+<link rel="icon" href="data:,">
 <style>
 :root{--bg:#e8ecf2;--win:#fff;--line:#d3dae5;--ink:#1f2937;--accent:#2563eb;--muted:#6b7280;--bar:#f6f8fb;--lock:#b45309;--red:#dc2626}
 *{box-sizing:border-box}
@@ -50,6 +51,8 @@ canvas.ov{cursor:crosshair}
 .selbar.show{display:flex}
 .pad .selbar button{background:#111827;color:#fff;border-color:#374151;min-height:28px;padding:2px 9px}
 .pad .selbar button:hover{background:#374151}
+.tedit{position:absolute;z-index:4;margin:0;padding:0;border:0;outline:1.5px dashed var(--accent);outline-offset:2px;background:rgba(255,255,255,.88);resize:none;overflow:hidden;overflow-wrap:anywhere;white-space:pre-wrap;-webkit-user-select:text;user-select:text}
+.pad .tsz.hide{display:none}
 .lock{color:var(--muted);white-space:nowrap}
 .lock.locked{color:var(--lock);font-weight:600}
 .grip{position:absolute;right:0;bottom:0;width:24px;height:24px;cursor:nwse-resize;touch-action:none;
@@ -127,11 +130,12 @@ canvas.ov{cursor:crosshair}
 </div>
 
 <div id="help" class="panel">
-  <h2>Tips <span class="note">v1.1</span></h2>
+  <h2>Tips <span class="note">v1.2</span></h2>
   <ul>
     <li><b>Page size:</b> pick S, M or L, or drag the ◢ corner. Once a page has ink or a picture, its size locks 🔒. Clear it to unlock.</li>
     <li><b>Pads and pages:</b> up to 5 pads with up to 5 pages each (◀ ▶ ＋ 🗑).</li>
-    <li><b>⬚ Select:</b> draw a loop around work to select it, or tap one stroke or picture. Drag inside the box to move it, or drag the corner square to resize it. The black bar has Cut, Copy and Delete.</li>
+    <li><b>T Text:</b> tap the page and type. Tap somewhere else to finish. Tap a text box with T to edit it, or double-tap it with Select. Text sits under your ink, so you can draw on it. Erase all the words to delete it.</li>
+    <li><b>⬚ Select:</b> draw a loop around work to select it, or tap one stroke or picture. Drag inside the box to move it, or drag the corner square to resize it. On a single text box, the corner changes its width, and the size menu changes its text size. The black bar has Cut, Copy and Delete.</li>
     <li><b>📋 Paste</b> puts what you cut or copied onto the current page, including on another pad. Ctrl/⌘+C, X, V also work.</li>
     <li><b>📷 Picture</b> adds a photo or screenshot. You can also paste one with Ctrl/⌘+V. Pictures sit under your ink, so the eraser won't rub them out. Select one and use Delete to remove it.</li>
     <li><b>🧽 Eraser</b> rubs out ink. <b>⌧ Stroke eraser</b> removes whole strokes you touch.</li>
@@ -151,6 +155,8 @@ const MIN_W = 160, MIN_H = 120;
 const COLORS = ['#111827', '#2563eb', '#dc2626', '#16a34a', '#9333ea', '#f59e0b'];
 const WIDTHS = [['Fine', 2], ['Med', 3.5], ['Bold', 6]];
 const LIMITS = [100, 200, 300, 500], MB = 1024 * 1024, IMG_MAX = 2000, HIST_MAX = 100;
+const FONT = 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', LH = 1.3;
+const TSIZES = [['Small text', 14], ['Medium text', 20], ['Large text', 28]];
 const $ = (s, r = document) => r.querySelector(s);
 const desk = $('#desk'), dock = $('#dock');
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -182,15 +188,15 @@ function poolAdd(id, blob) {
   return e;
 }
 
-function newPage(w = SIZES.M[0], h = SIZES.M[1], paper = 'plain') { return { w, h, paper, strokes: [], images: [] }; }
+function newPage(w = SIZES.M[0], h = SIZES.M[1], paper = 'plain') { return { w, h, paper, strokes: [], images: [], texts: [] }; }
 function nextName() { for (let i = 1; ; i++) if (!state.pads.some(p => p.name === 'Pad ' + i)) return 'Pad ' + i; }
 function newPad() {
   const n = state.pads.length;
   return { id: uid(), name: nextName(), x: 16 + n * 34, y: 12 + n * 30, min: false, pinned: false, cur: 0,
-           tool: 'pen', color: COLORS[0], width: 3.5, pages: [newPage()] };
+           tool: 'pen', color: COLORS[0], width: 3.5, textSize: 20, pages: [newPage()] };
 }
 const page = pad => pad.pages[pad.cur];
-const hasContent = pg => pg.images.length > 0 || pg.strokes.some(s => s.t !== 'erase');
+const hasContent = pg => pg.images.length > 0 || pg.texts.length > 0 || pg.strokes.some(s => s.t !== 'erase');
 const isLocked = hasContent;
 
 /* ---------- geometry ---------- */
@@ -203,6 +209,43 @@ function xfStroke(s, t) {
 function xfImage(it, t) {
   const [x, y] = xfPt(it.x, it.y, t);
   return { ...it, x: r1(x), y: r1(y), w: Math.max(4, r1(it.w * t.f)), h: Math.max(4, r1(it.h * t.f)) };
+}
+function xfText(t, tr) {
+  if (tr.tw) return { ...t, w: r1(tr.tw) };
+  const [x, y] = xfPt(t.x, t.y, tr);
+  return { ...t, x: r1(x), y: r1(y), w: Math.max(20, r1(t.w * tr.f)), size: clamp(r1(t.size * tr.f), 6, 200) };
+}
+const mctx = document.createElement('canvas').getContext('2d');
+const wrapCache = new Map();
+function wrapText(t) {
+  const key = t.size + '|' + t.w + '|' + t.s;
+  let r = wrapCache.get(key); if (r) return r;
+  mctx.font = t.size + 'px ' + FONT;
+  const W = Math.max(1, t.w), lines = [];
+  const breakWord = (word, out) => { let chunk = ''; for (const ch of word) { if (chunk && mctx.measureText(chunk + ch).width > W) { out.push(chunk); chunk = ch; } else chunk += ch; } return chunk; };
+  for (const para of t.s.split('\n')) {
+    let line = '';
+    for (const tok of para.split(/(\s+)/)) {
+      if (!tok) continue;
+      if (mctx.measureText(line + tok).width <= W) { line += tok; continue; }
+      if (/^\s+$/.test(tok)) { lines.push(line); line = ''; continue; }
+      if (line) { lines.push(line.replace(/\s+$/, '')); line = ''; }
+      line = mctx.measureText(tok).width > W ? breakWord(tok, lines) : tok;
+    }
+    lines.push(line.replace(/\s+$/, ''));
+  }
+  r = { lines, h: Math.max(1, lines.length) * t.size * LH };
+  if (wrapCache.size > 400) wrapCache.clear();
+  wrapCache.set(key, r);
+  return r;
+}
+const textBox = t => [t.x, t.y, t.x + t.w, t.y + wrapText(t).h];
+function hitText(pg, x, y) {
+  for (let i = pg.texts.length - 1; i >= 0; i--) {
+    const t = pg.texts[i], b = textBox(t);
+    if (x >= b[0] - 4 && x <= b[2] + 4 && y >= b[1] - 4 && y <= b[3] + 4) return t;
+  }
+  return null;
 }
 function strokeBox(s) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -277,6 +320,16 @@ function drawImages(g, pg, sel, xf) {
     else { g.fillStyle = '#f1f5f9'; g.fillRect(it.x, it.y, it.w, it.h); }
   }
 }
+function drawTexts(g, pg, sel, xf) {
+  g.textBaseline = 'top';
+  for (const t0 of pg.texts) {
+    if (editing && editing.t.id === t0.id) continue;
+    const t = xf && sel && sel.has(t0.id) ? xfText(t0, xf) : t0;
+    const lh = t.size * LH, off = (lh - t.size) / 2;
+    g.font = t.size + 'px ' + FONT; g.fillStyle = t.c;
+    wrapText(t).lines.forEach((ln, i) => g.fillText(ln, t.x, t.y + i * lh + off));
+  }
+}
 function drawInk(g, pg, opt = {}) {
   for (const s of pg.strokes) {
     if (opt.hide && opt.hide.has(s.id)) continue;
@@ -302,12 +355,14 @@ function buildPad(pad) {
   </div>
   <div class="row tools">
     <button data-tool="pen" title="Pen">✏️</button><button data-tool="line" title="Straight line">╱</button>
+    <button data-tool="text" title="Text box: tap the page and type" style="font-weight:700;font-family:Georgia,serif">T</button>
     <button data-tool="select" title="Select: loop around work, or tap a stroke or picture">⬚</button>
     <button data-tool="erase" title="Eraser (rubs out ink)">🧽</button><button data-tool="serase" title="Stroke eraser (removes whole strokes)">⌧</button>
     <span class="sep"></span>
     ${COLORS.map(c => `<button class="sw" data-color="${c}" style="background:${c}" title="Color"></button>`).join('')}
     <span class="sep"></span>
     ${WIDTHS.map(([n, w]) => `<button data-width="${w}">${n}</button>`).join('')}
+    <select data-a="tsize" class="tsz hide" title="Text size">${TSIZES.map(([n, s]) => `<option value="${s}">${n}</option>`).join('')}</select>
     <span class="sep"></span>
     <button data-a="undo" title="Undo">↶</button><button data-a="redo" title="Redo">↷</button>
     <button data-a="paste" title="Paste what you cut or copied">📋</button>
@@ -344,6 +399,12 @@ function buildPad(pad) {
   el.addEventListener('pointerdown', () => activate(pad), true);
   el.addEventListener('click', e => onClick(pad, e));
   $('[data-a=paper]', el).addEventListener('change', e => { page(pad).paper = e.target.value; renderPaper(pad); markDirty(); });
+  $('[data-a=tsize]', el).addEventListener('change', e => {
+    const size = +e.target.value, pg = page(pad);
+    if (pad.tool === 'select' && pg.texts.some(t => v.sel.has(t.id))) {
+      if (canEdit(pad)) commit(pad, { texts: pg.texts.map(t => v.sel.has(t.id) ? { ...t, size } : t) }, true);
+    } else { pad.textSize = size; schedulePersist(); }
+  });
 
   // move window by the title bar
   const title = $('.title', el);
@@ -381,15 +442,21 @@ function buildPad(pad) {
       if (settings.penOnly === 'auto') toast('Stylus detected. Finger touches won’t draw now (Pen only: Auto).');
     }
     if (v.mode) return;
-    if (e.pointerType === 'touch' && (settings.penOnly === 'on' || (settings.penOnly === 'auto' && penSeen))) return;
+    if (pad.tool !== 'text' && e.pointerType === 'touch' && (settings.penOnly === 'on' || (settings.penOnly === 'auto' && penSeen))) return;
     if (e.button > 0) return;
     if (!canEdit(pad)) return;
+    if (pad.tool === 'text') {                       // the box opens on pointerup, so tablets show the keyboard
+      if (e === lastCloseEvent) return;              // this tap just closed a text box
+      cv.setPointerCapture(e.pointerId); v.ptr = e.pointerId; v.mode = 'text'; v.st = { e };
+      return;
+    }
     e.preventDefault(); cv.setPointerCapture(e.pointerId); v.ptr = e.pointerId;
     const [x, y] = pt(e), pg = page(pad);
     if (pad.tool === 'select') {
       const b = v.sel.size ? selBox(pad) : null;
+      const one = v.sel.size === 1 ? pg.texts.find(t => v.sel.has(t.id)) : null;
       if (b && Math.hypot((x - b.x - b.w) * v.s, (y - b.y - b.h) * v.s) <= 20) {
-        v.mode = 'scale'; v.st = { ax: b.x, ay: b.y, bw: Math.max(b.w, 1), bh: Math.max(b.h, 1) };
+        v.mode = 'scale'; v.st = { ax: b.x, ay: b.y, bw: Math.max(b.w, 1), bh: Math.max(b.h, 1), text: one };
       } else if (b && x >= b.x - 6 / v.s && x <= b.x + b.w + 6 / v.s && y >= b.y - 6 / v.s && y <= b.y + b.h + 6 / v.s) {
         v.mode = 'move'; v.st = { x, y, b };
       } else {
@@ -435,8 +502,8 @@ function buildPad(pad) {
       renderImages(pad); renderInk(pad); renderOverlay(pad);
     } else if (v.mode === 'scale') {
       const [x, y] = pt(e), st = v.st;
-      const f = clamp(Math.max((x - st.ax) / st.bw, (y - st.ay) / st.bh), 0.1, 10);
-      v.xf = { ax: st.ax, ay: st.ay, f, dx: 0, dy: 0 };
+      if (st.text) v.xf = { ax: 0, ay: 0, f: 1, dx: 0, dy: 0, tw: clamp(x - st.text.x, 40, Math.max(40, pg.w - st.text.x)) };
+      else v.xf = { ax: st.ax, ay: st.ay, f: clamp(Math.max((x - st.ax) / st.bw, (y - st.ay) / st.bh), 0.1, 10), dx: 0, dy: 0 };
       renderImages(pad); renderInk(pad); renderOverlay(pad);
     } else if (v.mode === 'serase') {
       let hit = false;
@@ -453,20 +520,40 @@ function buildPad(pad) {
     if (!v.mode || e.pointerId !== v.ptr) return;
     const mode = v.mode, pg = page(pad);
     v.mode = null; v.ptr = null;
+    if (mode === 'text') {
+      if (e.type === 'pointercancel') return;
+      const [x, y] = pt(e), hit = hitText(pg, x, y);
+      if (hit) startEdit(pad, hit, false);
+      else {
+        const size = pad.textSize || 20, nx = clamp(x, 4, Math.max(4, pg.w - 124));
+        startEdit(pad, { id: uid(), x: r1(nx), y: r1(clamp(y - size * LH / 2, 2, Math.max(2, pg.h - size * LH - 2))),
+          w: r1(Math.max(40, Math.min(320, pg.w - nx - 6))), size, c: pad.color, s: '' }, true);
+      }
+      return;
+    }
     if (mode === 'draw') {
       const s = v.cur; v.cur = null;
       if (s.t === 'line' && s.p[0] === s.p[2] && s.p[1] === s.p[3]) { renderInk(pad); return; }
-      commit(pad, pg.strokes.concat([s]), pg.images);
+      commit(pad, { strokes: pg.strokes.concat([s]) });
     } else if (mode === 'lasso') {
       finishLasso(pad);
     } else if (mode === 'move' || mode === 'scale') {
       const t = v.xf; v.xf = null;
-      if (t && (t.dx || t.dy || t.f !== 1)) {
-        commit(pad, pg.strokes.map(s => v.sel.has(s.id) ? xfStroke(s, t) : s), pg.images.map(i => v.sel.has(i.id) ? xfImage(i, t) : i), true);
-      } else renderAll(pad);
+      if (t && (t.dx || t.dy || t.f !== 1 || t.tw)) {
+        commit(pad, { strokes: pg.strokes.map(s => v.sel.has(s.id) ? xfStroke(s, t) : s), images: pg.images.map(i => v.sel.has(i.id) ? xfImage(i, t) : i),
+          texts: pg.texts.map(x => v.sel.has(x.id) ? xfText(x, t) : x) }, true);
+      } else {
+        renderAll(pad);
+        const hit = mode === 'move' && v.st.x != null ? hitText(pg, v.st.x, v.st.y) : null;   // a tap with no movement
+        if (hit) {
+          const now = Date.now();
+          if (lastTap && lastTap.id === hit.id && now - lastTap.at < 450) { lastTap = null; v.sel = new Set(); renderOverlay(pad); startEdit(pad, hit, false); }
+          else lastTap = { id: hit.id, at: now };
+        }
+      }
     } else if (mode === 'serase') {
       const hide = v.hide; v.hide = null;
-      if (hide.size) commit(pad, pg.strokes.filter(s => !hide.has(s.id)), pg.images);
+      if (hide.size) commit(pad, { strokes: pg.strokes.filter(s => !hide.has(s.id)) });
       else renderInk(pad);
     }
   };
@@ -497,6 +584,14 @@ function finishLasso(pad) {
       const s = pg.strokes[i];
       if (s.t !== 'erase' && distToStroke(x, y, s) <= s.w / 2 + tol) { sel.add(s.id); break; }
     }
+    if (!sel.size) {
+      const t = hitText(pg, x, y);
+      if (t) {
+        const now = Date.now();
+        if (lastTap && lastTap.id === t.id && now - lastTap.at < 450) { lastTap = null; v.sel = new Set(); renderOverlay(pad); startEdit(pad, t, false); return; }
+        lastTap = { id: t.id, at: now }; sel.add(t.id);
+      }
+    }
     if (!sel.size) for (let i = pg.images.length - 1; i >= 0; i--) {
       const it = pg.images[i];
       if (x >= it.x && x <= it.x + it.w && y >= it.y && y <= it.y + it.h) { sel.add(it.id); break; }
@@ -509,6 +604,7 @@ function finishLasso(pad) {
       if (tot && inside * 2 >= tot) sel.add(s.id);
     }
     for (const it of pg.images) if (inPoly(it.x + it.w / 2, it.y + it.h / 2, L)) sel.add(it.id);
+    for (const t of pg.texts) { const b = textBox(t); if (inPoly((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, L)) sel.add(t.id); }
   }
   v.sel = sel;
   renderOverlay(pad);
@@ -521,17 +617,20 @@ function selBox(pad) {
   const add = a => { b = b ? [Math.min(b[0], a[0]), Math.min(b[1], a[1]), Math.max(b[2], a[2]), Math.max(b[3], a[3])] : a; };
   for (const s of pg.strokes) if (v.sel.has(s.id)) add(strokeBox(v.xf ? xfStroke(s, v.xf) : s));
   for (const i0 of pg.images) if (v.sel.has(i0.id)) { const i = v.xf ? xfImage(i0, v.xf) : i0; add([i.x, i.y, i.x + i.w, i.y + i.h]); }
+  for (const t0 of pg.texts) if (v.sel.has(t0.id)) add(textBox(v.xf ? xfText(t0, v.xf) : t0));
   return b && { x: b[0], y: b[1], w: b[2] - b[0], h: b[3] - b[1] };
 }
 function deselect(pad) { const v = views.get(pad.id); if (!v) return; v.sel = new Set(); v.lasso = null; renderOverlay(pad); }
 
 /* ---------- changes and undo ---------- */
-function commit(pad, strokes, images, keepSel) {
+function commit(pad, next, keepSel) {
   const pg = page(pad), h = histOf(pg), was = isLocked(pg);
-  h.u.push({ s: pg.strokes, i: pg.images }); if (h.u.length > HIST_MAX) h.u.shift();
+  h.u.push({ s: pg.strokes, i: pg.images, t: pg.texts }); if (h.u.length > HIST_MAX) h.u.shift();
   h.r.length = 0;
-  pg.strokes = strokes; pg.images = images;
-  if (!keepSel) { const v = views.get(pad.id); const ids = new Set([...strokes.map(s => s.id), ...images.map(i => i.id)]); v.sel = new Set([...v.sel].filter(id => ids.has(id))); }
+  if (next.strokes) pg.strokes = next.strokes;
+  if (next.images) pg.images = next.images;
+  if (next.texts) pg.texts = next.texts;
+  if (!keepSel) { const v = views.get(pad.id); const ids = new Set([...pg.strokes, ...pg.images, ...pg.texts].map(o => o.id)); v.sel = new Set([...v.sel].filter(id => ids.has(id))); }
   afterChange(pad, was);
 }
 function afterChange(pad, was) {
@@ -543,15 +642,15 @@ function afterChange(pad, was) {
 function undo(pad) {
   const pg = page(pad), h = histOf(pg); if (!h.u.length) return;
   const was = isLocked(pg);
-  h.r.push({ s: pg.strokes, i: pg.images });
-  const st = h.u.pop(); pg.strokes = st.s; pg.images = st.i;
+  h.r.push({ s: pg.strokes, i: pg.images, t: pg.texts });
+  const st = h.u.pop(); pg.strokes = st.s; pg.images = st.i; pg.texts = st.t;
   deselect(pad); afterChange(pad, was);
 }
 function redo(pad) {
   const pg = page(pad), h = histOf(pg); if (!h.r.length) return;
   const was = isLocked(pg);
-  h.u.push({ s: pg.strokes, i: pg.images });
-  const st = h.r.pop(); pg.strokes = st.s; pg.images = st.i;
+  h.u.push({ s: pg.strokes, i: pg.images, t: pg.texts });
+  const st = h.r.pop(); pg.strokes = st.s; pg.images = st.i; pg.texts = st.t;
   deselect(pad); afterChange(pad, was);
 }
 function canEdit(pad) {
@@ -568,6 +667,7 @@ function copySel(pad, isCut) {
     token: CLIP_TAG + uid(),
     strokes: pg.strokes.filter(s => v.sel.has(s.id)).map(s => ({ ...s, p: s.p.slice() })),
     images: pg.images.filter(i => v.sel.has(i.id)).map(i => ({ ...i })),
+    texts: pg.texts.filter(t => v.sel.has(t.id)).map(t => ({ ...t })),
     box: selBox(pad), n: isCut ? 0 : 1
   };
   updateAllUI();
@@ -577,13 +677,13 @@ function cutSel(pad) {
   if (!canEdit(pad) || !copySel(pad, true)) return false;
   const v = views.get(pad.id), pg = page(pad), sel = v.sel;
   v.sel = new Set();
-  commit(pad, pg.strokes.filter(s => !sel.has(s.id)), pg.images.filter(i => !sel.has(i.id)));
+  commit(pad, { strokes: pg.strokes.filter(s => !sel.has(s.id)), images: pg.images.filter(i => !sel.has(i.id)), texts: pg.texts.filter(t => !sel.has(t.id)) });
   return true;
 }
 function deleteSel(pad) {
   const v = views.get(pad.id), pg = page(pad); if (!v.sel.size || !canEdit(pad)) return;
   const sel = v.sel; v.sel = new Set();
-  commit(pad, pg.strokes.filter(s => !sel.has(s.id)), pg.images.filter(i => !sel.has(i.id)));
+  commit(pad, { strokes: pg.strokes.filter(s => !sel.has(s.id)), images: pg.images.filter(i => !sel.has(i.id)), texts: pg.texts.filter(t => !sel.has(t.id)) });
 }
 function pasteClip(pad) {
   if (!clip) return false;
@@ -595,9 +695,10 @@ function pasteClip(pad) {
   const t = { ax: b.x, ay: b.y, f, dx: tx - b.x, dy: ty - b.y };
   const ns = clip.strokes.map(s => ({ ...xfStroke(s, t), id: uid() }));
   const ni = clip.images.map(i => ({ ...xfImage(i, t), id: uid() }));
+  const nt = (clip.texts || []).map(x => ({ ...xfText(x, t), id: uid() }));
   pad.tool = 'select';
-  v.sel = new Set([...ns.map(s => s.id), ...ni.map(i => i.id)]);
-  commit(pad, pg.strokes.concat(ns), pg.images.concat(ni), true);
+  v.sel = new Set([...ns, ...ni, ...nt].map(o => o.id));
+  commit(pad, { strokes: pg.strokes.concat(ns), images: pg.images.concat(ni), texts: pg.texts.concat(nt) }, true);
   return true;
 }
 async function pasteButton(pad) {
@@ -641,17 +742,72 @@ async function addPicture(pad, file) {
   const it = { id: uid(), img: imgId, x: 10, y: 10, w: r1(w * f), h: r1(h * f) };
   const v = views.get(pad.id);
   pad.tool = 'select'; v.sel = new Set([it.id]);
-  commit(pad, pg.strokes, pg.images.concat([it]), true);
+  commit(pad, { images: pg.images.concat([it]) }, true);
   toast('Picture added. Drag to move it, or drag the corner square to resize.');
 }
+
+/* ---------- text boxes ---------- */
+let editing = null, lastCloseEvent = null, lastTap = null;
+function startEdit(pad, t, isNew) {
+  finishEdit();
+  if (!canEdit(pad)) return;
+  const v = views.get(pad.id), ta = document.createElement('textarea');
+  ta.className = 'tedit'; ta.rows = 1; ta.value = t.s; ta.setAttribute('aria-label', 'Text box');
+  v.stage.appendChild(ta);
+  editing = { pad, t, isNew, ta, shifted: null };
+  sizeEditor();
+  ta.addEventListener('input', sizeEditor);
+  ta.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); finishEdit(); } });
+  ta.addEventListener('blur', () => { if (editing && editing.ta === ta) finishEdit(); });
+  renderImages(pad); renderOverlay(pad);
+  ta.focus();
+  const n = ta.value.length; try { ta.setSelectionRange(n, n); } catch (e) {}
+  keepVisible();
+}
+function sizeEditor() {
+  if (!editing) return;
+  const { pad, t, ta } = editing, v = views.get(pad.id);
+  ta.style.left = t.x * v.s + 'px'; ta.style.top = t.y * v.s + 'px'; ta.style.width = t.w * v.s + 'px';
+  ta.style.font = `${t.size * v.s}px ${FONT}`; ta.style.lineHeight = String(LH); ta.style.color = t.c;
+  ta.style.height = 'auto'; ta.style.height = Math.max(t.size * LH * v.s, ta.scrollHeight) + 'px';
+}
+function keepVisible() {           // lift the pad if the on-screen keyboard would cover the box
+  setTimeout(() => {
+    if (!editing || !window.visualViewport) return;
+    const vv = window.visualViewport, r = editing.ta.getBoundingClientRect(), bottom = vv.offsetTop + vv.height - 12;
+    if (r.bottom > bottom) {
+      const el = views.get(editing.pad.id).el, cur = editing.shifted || 0;
+      const shift = Math.min(cur + r.bottom - bottom, cur + r.top - 60);
+      if (shift > cur) { el.style.transform = `translateY(${-shift}px)`; editing.shifted = shift; }
+    }
+  }, 350);
+}
+if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { if (editing) keepVisible(); });
+function finishEdit() {
+  if (!editing) return;
+  const { pad, t, isNew, ta, shifted } = editing; editing = null;
+  const s = ta.value.replace(/\s+$/, '');
+  ta.remove();
+  const v = views.get(pad.id); if (!v) return;
+  if (shifted) v.el.style.transform = '';
+  const pg = page(pad);
+  if (isNew) { if (s) commit(pad, { texts: pg.texts.concat([{ ...t, s }]) }); else renderAll(pad); }
+  else if (!s) commit(pad, { texts: pg.texts.filter(x => x.id !== t.id) });
+  else if (s !== t.s) commit(pad, { texts: pg.texts.map(x => x.id === t.id ? { ...x, s } : x) });
+  else renderAll(pad);
+}
+document.addEventListener('pointerdown', e => {
+  if (editing && e.target !== editing.ta) { lastCloseEvent = e; finishEdit(); }
+}, true);
 
 /* ---------- button clicks ---------- */
 let picTarget = null;
 function onClick(pad, e) {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const v = views.get(pad.id), pg = page(pad), d = b.dataset;
-  if (d.tool) { pad.tool = d.tool; if (d.tool !== 'select') deselect(pad); updateUI(pad); schedulePersist(); return; }
-  if (d.color) { pad.color = d.color; if (pad.tool === 'erase' || pad.tool === 'serase' || pad.tool === 'select') { pad.tool = 'pen'; deselect(pad); } updateUI(pad); schedulePersist(); return; }
+  if (d.tool) { pad.tool = d.tool; if (d.tool !== 'select') deselect(pad); else renderOverlay(pad); updateUI(pad); schedulePersist();
+    if (d.tool === 'text') toast('Tap the page to type. Tap a text box to edit it.'); return; }
+  if (d.color) { pad.color = d.color; if (pad.tool === 'erase' || pad.tool === 'serase' || pad.tool === 'select') { pad.tool = 'pen'; deselect(pad); } updateUI(pad); renderOverlay(pad); schedulePersist(); return; }
   if (d.width) { pad.width = +d.width; updateUI(pad); schedulePersist(); return; }
   if (d.size) {
     if (isLocked(pg)) { toast('This page is locked 🔒. Clear it to change its size.'); return; }
@@ -678,10 +834,10 @@ function onClick(pad, e) {
     case 'delsel': deleteSel(pad); break;
     case 'done': deselect(pad); break;
     case 'clear':
-      if (!pg.strokes.length && !pg.images.length) break;
+      if (!pg.strokes.length && !pg.images.length && !pg.texts.length) break;
       if (!canEdit(pad) || !confirmTap(b, 'Clear?')) break;
       v.sel = new Set();
-      commit(pad, [], []); toast('Page cleared and unlocked (↶ brings it back)'); break;
+      commit(pad, { strokes: [], images: [], texts: [] }); toast('Page cleared and unlocked (↶ brings it back)'); break;
     case 'pin': pad.pinned = !pad.pinned; deselect(pad); activate(pad); updateUI(pad); schedulePersist();
       toast(pad.pinned ? 'Pinned: stays on top and is read-only' : 'Unpinned'); break;
     case 'min': deselect(pad); pad.min = true; v.el.style.display = 'none'; renderDock(); schedulePersist(); break;
@@ -730,6 +886,7 @@ function layout(pad) {
   renderPaper(pad); renderAll(pad); updateUI(pad);
   v.chromeH = v.el.offsetHeight - dh;
   place(pad);
+  if (editing && editing.pad === pad) sizeEditor();
 }
 function place(pad) {
   const v = views.get(pad.id); if (pad.min) return;
@@ -740,7 +897,7 @@ function place(pad) {
 }
 const prep = (v, g) => { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, g.canvas.width, g.canvas.height); g.setTransform(v.k, 0, 0, v.k, 0, 0); };
 function renderPaper(pad) { const v = views.get(pad.id); prep(v, v.paperCtx); drawPaper(v.paperCtx, page(pad)); }
-function renderImages(pad) { const v = views.get(pad.id); if (!v) return; prep(v, v.imgCtx); drawImages(v.imgCtx, page(pad), v.sel, v.xf); }
+function renderImages(pad) { const v = views.get(pad.id); if (!v) return; prep(v, v.imgCtx); drawImages(v.imgCtx, page(pad), v.sel, v.xf); drawTexts(v.imgCtx, page(pad), v.sel, v.xf); }
 function renderInk(pad) {
   const v = views.get(pad.id); prep(v, v.inkCtx);
   drawInk(v.inkCtx, page(pad), { sel: v.sel, xf: v.xf, hide: v.hide, extra: v.cur });
@@ -762,6 +919,9 @@ function renderOverlay(pad) {
     g.fillRect(b.x + b.w - hs / 2, b.y + b.h - hs / 2, hs, hs); g.strokeRect(b.x + b.w - hs / 2, b.y + b.h - hs / 2, hs, hs);
   }
   g.setLineDash([]);
+  const tsz = $('[data-a=tsize]', v.el), selTexts = pg.texts.filter(t => v.sel.has(t.id));
+  tsz.classList.toggle('hide', !(pad.tool === 'text' || (pad.tool === 'select' && selTexts.length)));
+  tsz.value = String(selTexts.length === 1 ? selTexts[0].size : (pad.textSize || 20));
   const bar = v.selbar;
   if (b && v.mode !== 'move' && v.mode !== 'scale') {
     bar.classList.add('show');
@@ -854,7 +1014,7 @@ function renderDock() {
 const EXPORT_SCALE = 2;
 function pageCanvas(pg, k = EXPORT_SCALE) {
   const c = document.createElement('canvas'); c.width = Math.round(pg.w * k); c.height = Math.round(pg.h * k);
-  const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); drawPaper(g, pg); drawImages(g, pg);
+  const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); drawPaper(g, pg); drawImages(g, pg); drawTexts(g, pg);
   const ink = document.createElement('canvas'); ink.width = c.width; ink.height = c.height;
   const h = ink.getContext('2d'); h.setTransform(k, 0, 0, k, 0, 0); drawInk(h, pg);
   g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(ink, 0, 0);
@@ -918,6 +1078,10 @@ function sanitize(o) {
         })).filter(s => s.p.length >= 2 && s.p.length % 2 === 0),
         images: (Array.isArray(g.images) ? g.images : []).filter(i => i && typeof i.img === 'string' && pool.has(i.img)).map(i => ({
           id: sid(i.id), img: i.img, x: num(i.x, 10), y: num(i.y, 10), w: Math.max(4, num(i.w, 100)), h: Math.max(4, num(i.h, 100))
+        })),
+        texts: (Array.isArray(g.texts) ? g.texts : []).filter(t => t && typeof t.s === 'string' && t.s.trim()).map(t => ({
+          id: sid(t.id), x: num(t.x, 10), y: num(t.y, 10), w: clamp(num(t.w, 200), 20, 4000), size: clamp(num(t.size, 20), 6, 200),
+          c: typeof t.c === 'string' && /^#[0-9a-f]{3,8}$/i.test(t.c) ? t.c : '#111827', s: t.s.slice(0, 20000)
         }))
       };
     });
@@ -925,14 +1089,15 @@ function sanitize(o) {
     out.pads.push({
       id: uid(), name: String(p.name || 'Pad').slice(0, 40), x: num(p.x, 20), y: num(p.y, 20), min: !!p.min, pinned: !!p.pinned,
       cur: clamp(Math.round(num(p.cur, 0)), 0, pages.length - 1),
-      tool: ['pen', 'line', 'erase', 'serase', 'select'].includes(p.tool) ? p.tool : 'pen',
+      tool: ['pen', 'line', 'text', 'erase', 'serase', 'select'].includes(p.tool) ? p.tool : 'pen',
       color: COLORS.includes(p.color) ? p.color : COLORS[0],
-      width: WIDTHS.some(w => w[1] === p.width) ? p.width : 3.5, pages
+      width: WIDTHS.some(w => w[1] === p.width) ? p.width : 3.5, textSize: clamp(num(p.textSize, 20), 6, 200), pages
     });
   }
   return out;
 }
 function loadState(o) {
+  editing = null;
   for (const v of views.values()) v.el.remove();
   views.clear(); state = o; activeId = null;
   for (const p of state.pads) buildPad(p);
@@ -942,7 +1107,7 @@ function loadState(o) {
 }
 function serialize(keepImgs) {
   return { app: 'sketch-pad-workspace', version: 2, pads: state.pads.map(p => ({ ...p, pages: p.pages.map(g => ({
-    w: g.w, h: g.h, paper: g.paper, strokes: g.strokes, images: keepImgs ? g.images.filter(i => keepImgs.has(i.img)) : g.images })) })) };
+    w: g.w, h: g.h, paper: g.paper, strokes: g.strokes, texts: g.texts, images: keepImgs ? g.images.filter(i => keepImgs.has(i.img)) : g.images })) })) };
 }
 function referencedIds() { const s = new Set(); for (const p of state.pads) for (const g of p.pages) for (const i of g.images) s.add(i.img); return s; }
 
@@ -1084,7 +1249,7 @@ function clearAsk() {
   $('#cdNo').onclick = () => disarm();
   $('#cdSave').onclick = ev => { ev.preventDefault(); saveFile(); };
   $('#cdYes').onclick = async () => {
-    disarm();
+    disarm(); editing = null;
     await wipeStored();
     for (const v of views.values()) v.el.remove();
     views.clear(); state = { pads: [] }; activeId = null; clip = null;
@@ -1106,6 +1271,7 @@ function dataURLToBlob(u) {
   return new Blob([arr], { type: m[1] || 'application/octet-stream' });
 }
 async function saveFile() {
+  finishEdit();
   const out = serialize(null), images = {};
   for (const id of referencedIds()) if (pool.has(id)) images[id] = await blobToDataURL(pool.get(id).blob);
   out.images = images;
