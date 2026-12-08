@@ -42,7 +42,10 @@ button.warn,button.warn:hover{background:var(--red);color:#fff;border-color:var(
 .sep{width:1px;height:22px;background:var(--line);margin:0 2px}
 .pad .sw{width:24px;height:24px;min-height:24px;padding:0;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #c3cad6}
 .pad .sw.on{box-shadow:0 0 0 2px var(--accent)}
-.stage{position:relative;align-self:center;margin:6px;box-shadow:0 0 0 1px var(--line);background:#fff}
+.stage{position:relative;align-self:center;margin:6px;box-shadow:0 0 0 1px var(--line);background:#fff;overflow:hidden}
+.pad .zoombtn{color:var(--accent);font-weight:600}
+.pad .zoombtn.hide{display:none}
+#padMenu .count{margin-left:auto;padding-left:14px;color:var(--muted);font-size:12px}
 .stage canvas{position:absolute;left:0;top:0;touch-action:none}
 canvas.ov{cursor:crosshair}
 .pad.sel-tool canvas.ov{cursor:default}
@@ -152,6 +155,7 @@ canvas.ov{cursor:crosshair}
 </div>
 
 <div id="shapeMenu" class="menu"></div>
+<div id="padMenu" class="menu"></div>
 <div id="openChoice">
   <h2 id="ocTitle">Open</h2>
   <div id="ocText" class="note" style="font-size:13px;color:var(--ink)"></div>
@@ -164,10 +168,11 @@ canvas.ov{cursor:crosshair}
 </div>
 <style id="tbStyle"></style>
 <div id="help" class="panel">
-  <h2>Tips <span class="note">v1.3</span></h2>
+  <h2>Tips <span class="note">v1.4</span></h2>
   <ul>
     <li><b>Page size:</b> pick S, M or L, or drag the ◢ corner. Once a page has ink or a picture, its size locks 🔒. Clear it to unlock.</li>
-    <li><b>Pads and pages:</b> up to 5 pads with up to 5 pages each (◀ ▶ ＋ 🗑).</li>
+    <li><b>Pads and pages:</b> up to 5 pads with up to 5 pages each (◀ ▶ ＋ 🗑). <b>⧉</b> copies the page to another pad, or into this pad right after it.</li>
+    <li><b>Zoom:</b> pinch with two fingers to zoom in (up to 400%), and move two fingers to pan. On a computer, use Ctrl/⌘ + scroll or a trackpad pinch, then scroll to pan. With Pen only on, one finger pans too. Tap <b>🔍</b> to see the whole page again. Zoom is only for looking: files and pictures always keep the whole page.</li>
     <li><b>╱▾ Shapes:</b> tap ▾ to pick a line, arrow, rectangle, circle/ellipse or curve, then drag. Lines snap to 45°, and boxes and circles snap to square (or hold Shift). <b>Curve:</b> drag start to end, then drag again to bend it. With Select, the corner square stretches one shape, and the dot on a curve re-bends it.</li>
     <li><b>T Text:</b> tap the page and type. Tap somewhere else to finish. Tap a text box with T to edit it, or double-tap it with Select. Text sits under your ink, so you can draw on it. Erase all the words to delete it.</li>
     <li><b>⬚ Select:</b> draw a loop around work to select it, or tap one stroke or picture. Drag inside the box to move it, or drag the corner square to resize it. On a single text box, the corner changes its width, and the size menu changes its text size. The black bar has Cut, Copy and Delete.</li>
@@ -217,6 +222,17 @@ function saveSettings() { try { localStorage.setItem(SET_KEY, JSON.stringify(set
 let state = { pads: [] };
 let penSeen = false, zTop = 10, activeId = null, clip = null, fileDirty = false;
 const views = new Map();
+/* zoom and pan: per page, kept only while the app is open (never saved in files) */
+const zooms = new WeakMap(), ZMAX = 4;
+function zoomOf(pg) { let z = zooms.get(pg); if (!z) { z = { z: 1, ox: 0, oy: 0 }; zooms.set(pg, z); } return z; }
+function clampZoom(pg) {
+  const Z = zoomOf(pg);
+  Z.z = clamp(Z.z, 1, ZMAX);
+  if (Z.z < 1.02) { Z.z = 1; Z.ox = 0; Z.oy = 0; }
+  Z.ox = clamp(Z.ox, 0, pg.w - pg.w / Z.z); Z.oy = clamp(Z.oy, 0, pg.h - pg.h / Z.z);
+  return Z;
+}
+const zs = (v, pg) => v.s * zoomOf(pg).z;          // screen pixels per page unit, zoom included
 const histMap = new WeakMap();
 const histOf = pg => { let h = histMap.get(pg); if (!h) { h = { u: [], r: [] }; histMap.set(pg, h); } return h; };
 const pool = new Map();   // picture id -> { blob, url, el, ready }
@@ -439,7 +455,7 @@ function buildPad(pad) {
   <div class="title">
     <input class="name" maxlength="40" aria-label="Pad name">
     <button data-a="prev" title="Previous page">◀</button><span class="pno"></span><button data-a="next" title="Next page">▶</button>
-    <button data-a="addpg" title="Add a page">＋</button><button data-a="delpg" title="Delete this page">🗑</button>
+    <button data-a="addpg" title="Add a page">＋</button><button data-a="delpg" title="Delete this page">🗑</button><button data-a="copypg" title="Copy this page to another pad">⧉</button>
     <span class="sep"></span>
     <button data-a="pin" title="Pin: keep on top and read-only">📌</button>
     <button data-a="min" title="Minimize">—</button>
@@ -465,7 +481,7 @@ function buildPad(pad) {
   </div>
   <div class="row foot">
     <span class="grp" data-k="sizes">${Object.keys(SIZES).map(k => `<button data-size="${k}" title="${SIZES[k].join('×')}">${k}</button>`).join('')}</span>
-    <span class="lock"></span><span class="spacer"></span>
+    <span class="lock"></span><button data-a="zoom" class="zoombtn hide" title="Zoomed in. Tap to see the whole page">🔍</button><span class="spacer"></span>
     <button data-a="copy" data-k="copyimg" title="Copy this page as a picture">Copy image</button>
     <button data-a="copyall" data-k="copyall" title="Copy every page of this pad as one picture">Copy all</button>
     <button data-a="png" data-k="png" title="Save this page as PNG">PNG</button>
@@ -477,7 +493,8 @@ function buildPad(pad) {
   const v = {
     el, stage: $('.stage', el), paperCv: $('canvas.paper', el), imgCv: $('canvas.img', el), inkCv: $('canvas.ink', el), ovCv: $('canvas.ov', el),
     selbar: $('.selbar', el), grip: $('.grip', el), name: $('.name', el),
-    s: 1, k: 1, chromeH: 190, cur: null, ptr: null, mode: null, sel: new Set(), xf: null, hide: null, lasso: null, st: null, bend: null
+    s: 1, k: 1, chromeH: 190, cur: null, ptr: null, mode: null, sel: new Set(), xf: null, hide: null, lasso: null, st: null, bend: null,
+    pad, touches: new Map(), ptrType: null
   };
   v.paperCtx = v.paperCv.getContext('2d'); v.imgCtx = v.imgCv.getContext('2d');
   v.inkCtx = v.inkCv.getContext('2d'); v.ovCtx = v.ovCv.getContext('2d');
@@ -526,33 +543,61 @@ function buildPad(pad) {
   });
 
   const cv = v.ovCv;
-  const pt = e => { const r = cv.getBoundingClientRect(), pg = page(pad); return [r1((e.clientX - r.left) / r.width * pg.w), r1((e.clientY - r.top) / r.height * pg.h)]; };
+  const S = () => zs(v, page(pad));
+  const pt = e => {                                  // screen -> page coordinates, through the zoom
+    const r = cv.getBoundingClientRect(), pg = page(pad), Z = zoomOf(pg);
+    return [r1((e.clientX - r.left) / r.width * pg.w / Z.z + Z.ox), r1((e.clientY - r.top) / r.height * pg.h / Z.z + Z.oy)];
+  };
+  const cancelOp = () => {                           // a second finger arrived: drop what the first one started
+    v.cur = null; v.lasso = null; v.hide = null; v.xf = null; v.st = null; v.mode = null; v.ptr = null;
+    renderInk(pad); renderImages(pad); renderOverlay(pad);
+  };
+  const startPinch = () => {
+    const [a, b] = [...v.touches.entries()], r = cv.getBoundingClientRect(), Z = zoomOf(page(pad));
+    cancelOp();
+    v.mode = 'pinch';
+    v.st = { ids: [a[0], b[0]], d0: Math.max(10, Math.hypot(a[1][0] - b[1][0], a[1][1] - b[1][1])),
+      mx: (a[1][0] + b[1][0]) / 2 - r.left, my: (a[1][1] + b[1][1]) / 2 - r.top, z0: Z.z, ox0: Z.ox, oy0: Z.oy };
+  };
   cv.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch') {
+      v.touches.set(e.pointerId, [e.clientX, e.clientY]);
+      if (v.touches.size === 2 && (!v.mode || v.ptrType === 'touch')) {   // two fingers: zoom and pan (a pen keeps drawing)
+        e.preventDefault(); cv.setPointerCapture(e.pointerId); startPinch(); return;
+      }
+      if (v.touches.size > 2 || v.mode === 'pinch') return;
+    }
     if (e.pointerType === 'pen' && !penSeen) {
       penSeen = true;
       if (settings.penOnly === 'auto') toast('Stylus detected. Finger touches won’t draw now (Pen only: Auto).');
     }
     if (v.mode) return;
-    if (pad.tool !== 'text' && e.pointerType === 'touch' && (settings.penOnly === 'on' || (settings.penOnly === 'auto' && penSeen))) return;
+    if (pad.tool !== 'text' && e.pointerType === 'touch' && (settings.penOnly === 'on' || (settings.penOnly === 'auto' && penSeen))) {
+      if (zoomOf(page(pad)).z > 1) {                 // fingers don't draw here, so one finger moves around the zoomed page
+        e.preventDefault(); cv.setPointerCapture(e.pointerId); v.ptr = e.pointerId; v.ptrType = 'touch';
+        v.mode = 'pan'; v.st = { x: e.clientX, y: e.clientY };
+      }
+      return;
+    }
     if (e.button > 0) return;
     if (!canEdit(pad)) return;
     if (pad.tool === 'text') {                       // the box opens on pointerup, so tablets show the keyboard
       if (e === lastCloseEvent) return;              // this tap just closed a text box
-      cv.setPointerCapture(e.pointerId); v.ptr = e.pointerId; v.mode = 'text'; v.st = { e };
+      cv.setPointerCapture(e.pointerId); v.ptr = e.pointerId; v.ptrType = e.pointerType; v.mode = 'text'; v.st = { e };
       return;
     }
-    e.preventDefault(); cv.setPointerCapture(e.pointerId); v.ptr = e.pointerId;
+    e.preventDefault(); cv.setPointerCapture(e.pointerId); v.ptr = e.pointerId; v.ptrType = e.pointerType;
     const [x, y] = pt(e), pg = page(pad);
     if (pad.tool === 'shape' && v.bend) { v.mode = 'bend'; v.st = { x, y, moved: false }; return; }
     if (pad.tool === 'select') {
       const b = v.sel.size ? selBox(pad) : null;
       const one = v.sel.size === 1 ? pg.texts.find(t => v.sel.has(t.id)) : null;
       const shp = v.sel.size === 1 ? pg.strokes.find(s => v.sel.has(s.id) && SHAPE_T.has(s.t)) : null;
-      if (shp && shp.t === 'curve' && shp.p.length === 6 && Math.hypot((x - shp.p[2]) * v.s, (y - shp.p[3]) * v.s) <= 16) {
+      if (shp && shp.t === 'curve' && shp.p.length === 6 && Math.hypot((x - shp.p[2]) * S(), (y - shp.p[3]) * S()) <= 16) {
         v.mode = 'scale'; v.st = { bendOf: shp };
-      } else if (b && Math.hypot((x - b.x - b.w) * v.s, (y - b.y - b.h) * v.s) <= 20) {
+      } else if (b && Math.hypot((x - b.x - b.w) * S(), (y - b.y - b.h) * S()) <= 20) {
         v.mode = 'scale'; v.st = { ax: b.x, ay: b.y, bw: Math.max(b.w, 1), bh: Math.max(b.h, 1), text: one, free: !!shp };
-      } else if (b && x >= b.x - 6 / v.s && x <= b.x + b.w + 6 / v.s && y >= b.y - 6 / v.s && y <= b.y + b.h + 6 / v.s) {
+      } else if (b && x >= b.x - 6 / S() && x <= b.x + b.w + 6 / S() && y >= b.y - 6 / S() && y <= b.y + b.h + 6 / S()) {
         v.mode = 'move'; v.st = { x, y, b };
       } else {
         v.mode = 'lasso'; v.sel = new Set(); v.lasso = [x, y];
@@ -569,12 +614,30 @@ function buildPad(pad) {
     }
   });
   cv.addEventListener('pointermove', e => {
+    if (v.touches.has(e.pointerId)) v.touches.set(e.pointerId, [e.clientX, e.clientY]);
+    if (v.mode === 'pinch') {
+      const st = v.st, A = v.touches.get(st.ids[0]), B = v.touches.get(st.ids[1]);
+      if (!A || !B || !st.ids.includes(e.pointerId)) return;
+      e.preventDefault();
+      const r = cv.getBoundingClientRect(), pg = page(pad), Z = zoomOf(pg);
+      const d = Math.max(10, Math.hypot(A[0] - B[0], A[1] - B[1])), mx = (A[0] + B[0]) / 2 - r.left, my = (A[1] + B[1]) / 2 - r.top;
+      const px = st.mx / (v.s * st.z0) + st.ox0, py = st.my / (v.s * st.z0) + st.oy0;   // the page point under the fingers at the start
+      Z.z = clamp(st.z0 * d / st.d0, 1, ZMAX);
+      Z.ox = px - mx / (v.s * Z.z); Z.oy = py - my / (v.s * Z.z);                      // ...stays under the fingers
+      clampZoom(pg); viewChanged(pad); return;
+    }
+    if (v.mode === 'pan' && e.pointerId === v.ptr) {
+      e.preventDefault();
+      const pg = page(pad), Z = zoomOf(pg);
+      Z.ox -= (e.clientX - v.st.x) / S(); Z.oy -= (e.clientY - v.st.y) / S(); v.st = { x: e.clientX, y: e.clientY };
+      clampZoom(pg); viewChanged(pad); return;
+    }
     if (!v.mode || e.pointerId !== v.ptr) return;
     e.preventDefault();
     const evs = (e.getCoalescedEvents && e.getCoalescedEvents().length) ? e.getCoalescedEvents() : [e];
     const pg = page(pad);
     if (v.mode === 'draw') {
-      const s = v.cur, minD = 0.8 / v.s;
+      const s = v.cur, minD = 0.8 / S();
       if (SHAPE_T.has(s.t)) {
         const [x, y] = pt(e);
         [s.p[2], s.p[3]] = shapeEnd(s, x, y, e.shiftKey);
@@ -589,14 +652,14 @@ function buildPad(pad) {
       v.inkCtx.globalCompositeOperation = 'source-over';
     } else if (v.mode === 'bend') {
       const [x, y] = pt(e);
-      if (!v.st.moved && Math.hypot((x - v.st.x) * v.s, (y - v.st.y) * v.s) < 4) return;
+      if (!v.st.moved && Math.hypot((x - v.st.x) * S(), (y - v.st.y) * S()) < 4) return;
       v.st.moved = true;
       v.bend = { ...v.bend, p: [v.bend.p[0], v.bend.p[1], x, y, v.bend.p[4], v.bend.p[5]] };
       renderInk(pad); renderOverlay(pad);
     } else if (v.mode === 'lasso') {
       for (const ev of evs) {
         const [x, y] = pt(ev), L = v.lasso;
-        if (Math.hypot(x - L[L.length - 2], y - L[L.length - 1]) >= 2 / v.s) L.push(x, y);
+        if (Math.hypot(x - L[L.length - 2], y - L[L.length - 1]) >= 2 / S()) L.push(x, y);
       }
       renderOverlay(pad);
     } else if (v.mode === 'move') {
@@ -615,7 +678,7 @@ function buildPad(pad) {
     } else if (v.mode === 'serase') {
       let hit = false;
       for (const ev of evs) {
-        const [x, y] = pt(ev), step = 4 / v.s;
+        const [x, y] = pt(ev), step = 4 / S();
         const d = Math.hypot(x - v.st.x, y - v.st.y), n = Math.max(1, Math.ceil(d / step));
         for (let i = 1; i <= n; i++) if (eraseAt(pad, v.st.x + (x - v.st.x) * i / n, v.st.y + (y - v.st.y) * i / n)) hit = true;
         v.st = { x, y };
@@ -624,6 +687,9 @@ function buildPad(pad) {
     }
   });
   const finish = e => {
+    v.touches.delete(e.pointerId);
+    if (v.mode === 'pinch') { if (v.touches.size < 2) { v.mode = null; v.st = null; v.ptr = null; } return; }   // the other finger is ignored until lifted
+    if (v.mode === 'pan') { if (e.pointerId === v.ptr) { v.mode = null; v.st = null; v.ptr = null; } return; }
     if (!v.mode || e.pointerId !== v.ptr) return;
     const mode = v.mode, pg = page(pad);
     v.mode = null; v.ptr = null;
@@ -640,7 +706,7 @@ function buildPad(pad) {
     }
     if (mode === 'draw') {
       const s = v.cur; v.cur = null;
-      if (SHAPE_T.has(s.t) && Math.hypot((s.p[2] - s.p[0]) * v.s, (s.p[3] - s.p[1]) * v.s) < 4) { renderInk(pad); return; }
+      if (SHAPE_T.has(s.t) && Math.hypot((s.p[2] - s.p[0]) * S(), (s.p[3] - s.p[1]) * S()) < 4) { renderInk(pad); return; }
       if (s.t === 'curve') {          // step 2 of a curve: the next drag bends it
         v.bend = { ...s, p: [s.p[0], s.p[1], r1((s.p[0] + s.p[2]) / 2), r1((s.p[1] + s.p[3]) / 2), s.p[2], s.p[3]] };
         renderInk(pad); renderOverlay(pad); toast('Now drag anywhere to bend the curve. Tap to keep it straight.');
@@ -671,6 +737,18 @@ function buildPad(pad) {
       else renderInk(pad);
     }
   };
+  cv.addEventListener('wheel', e => {             // Ctrl/⌘ + scroll or a trackpad pinch zooms at the cursor; scrolling pans when zoomed
+    const pg = page(pad), Z = zoomOf(pg);
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      const r = cv.getBoundingClientRect();
+      zoomAt(pad, e.clientX - r.left, e.clientY - r.top, Z.z * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.01)));
+    } else if (Z.z > 1) {
+      e.preventDefault();
+      const k = e.deltaMode ? 20 : 1;
+      Z.ox += e.deltaX * k / S(); Z.oy += e.deltaY * k / S(); clampZoom(pg); viewChanged(pad);
+    }
+  }, { passive: false });
   cv.addEventListener('pointerup', finish);
   cv.addEventListener('pointercancel', finish);
   return v;
@@ -693,7 +771,7 @@ function flushBend(pad) {             // finish a curve that is waiting to be be
   commit(pad, { strokes: page(pad).strokes.concat([s]) });
 }
 function eraseAt(pad, x, y) {
-  const v = views.get(pad.id), pg = page(pad), r = 8 / v.s;
+  const v = views.get(pad.id), pg = page(pad), r = 8 / zs(v, pg);
   let hit = false;
   for (const s of pg.strokes) {
     if (s.t === 'erase' || v.hide.has(s.id)) continue;
@@ -708,8 +786,8 @@ function finishLasso(pad) {
   const v = views.get(pad.id), pg = page(pad), L = v.lasso; v.lasso = null;
   const sel = new Set();
   let len = 0; for (let i = 2; i < L.length; i += 2) len += Math.hypot(L[i] - L[i - 2], L[i + 1] - L[i - 1]);
-  if (len < 8 / v.s) {                         // a tap: pick the top stroke or picture there
-    const x = L[0], y = L[1], tol = 10 / v.s;
+  if (len < 8 / zs(v, page(pad))) {                         // a tap: pick the top stroke or picture there
+    const x = L[0], y = L[1], tol = 10 / zs(v, page(pad));
     for (let i = pg.strokes.length - 1; i >= 0; i--) {
       const s = pg.strokes[i];
       if (s.t !== 'erase' && distToStroke(x, y, s) <= s.w / 2 + tol) { sel.add(s.id); break; }
@@ -738,7 +816,7 @@ function finishLasso(pad) {
   }
   v.sel = sel;
   renderOverlay(pad);
-  if (!sel.size && len >= 8 / v.s) toast('Nothing inside the loop. Circle more of a stroke to pick it up.');
+  if (!sel.size && len >= 8 / zs(v, page(pad))) toast('Nothing inside the loop. Circle more of a stroke to pick it up.');
 }
 
 function selBox(pad) {
@@ -897,9 +975,10 @@ function startEdit(pad, t, isNew) {
 function sizeEditor() {
   if (!editing) return;
   const { pad, t, ta } = editing, v = views.get(pad.id);
-  ta.style.left = t.x * v.s + 'px'; ta.style.top = t.y * v.s + 'px'; ta.style.width = t.w * v.s + 'px';
-  ta.style.font = `${t.size * v.s}px ${FONT}`; ta.style.lineHeight = String(LH); ta.style.color = t.c;
-  ta.style.height = 'auto'; ta.style.height = Math.max(t.size * LH * v.s, ta.scrollHeight) + 'px';
+  const Z = zoomOf(page(pad)), k = v.s * Z.z;      // the box sits where the zoomed page shows it
+  ta.style.left = (t.x - Z.ox) * k + 'px'; ta.style.top = (t.y - Z.oy) * k + 'px'; ta.style.width = t.w * k + 'px';
+  ta.style.font = `${t.size * k}px ${FONT}`; ta.style.lineHeight = String(LH); ta.style.color = t.c;
+  ta.style.height = 'auto'; ta.style.height = Math.max(t.size * LH * k, ta.scrollHeight) + 'px';
 }
 function keepVisible() {           // lift the pad if the on-screen keyboard would cover the box
   setTimeout(() => {
@@ -955,6 +1034,46 @@ document.addEventListener('pointerdown', e => {
   for (const p of state.pads) { const v = views.get(p.id); if (v && v.bend && e.target !== v.ovCv && !e.target.closest('#shapeMenu')) flushBend(p); }
 }, true);
 
+/* ---------- copy a page to another pad ---------- */
+const padMenu = $('#padMenu'); let padMenuFrom = null;
+function openPadMenu(pad, btn) {
+  if (padMenu.classList.contains('show') && padMenuFrom === pad) { padMenu.classList.remove('show'); return; }
+  padMenuFrom = pad;
+  const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  padMenu.innerHTML = '<div class="note" style="padding:4px 10px;color:var(--muted);font-size:12px">Copy this page to…</div>' +
+    state.pads.map(p => {
+      const full = p.pages.length >= MAX_PAGES, ro = p.pinned && p !== pad;
+      const why = full ? '5 pages' : ro ? 'pinned' : (p.pages.length + '/' + MAX_PAGES);
+      return `<button data-to="${p.id}" ${full || ro ? 'disabled' : ''}><span class="ic">${p === pad ? '⧉' : '▭'}</span>` +
+        `${p === pad ? 'This pad (after this page)' : esc(p.name || 'Pad')}<span class="count">${why}</span></button>`;
+    }).join('');
+  padMenu.classList.add('show');
+  const r = btn.getBoundingClientRect(), mw = padMenu.offsetWidth, mh = padMenu.offsetHeight;
+  padMenu.style.left = clamp(r.left - mw / 2, 6, window.innerWidth - mw - 6) + 'px';
+  padMenu.style.top = (r.bottom + 4 + mh > window.innerHeight ? Math.max(6, r.top - mh - 4) : r.bottom + 4) + 'px';
+}
+function clonePage(pg) {
+  const strip = o => { const c = { ...o, id: uid() }; delete c._o; return c; };
+  return { w: pg.w, h: pg.h, paper: pg.paper,
+    strokes: pg.strokes.map(x => ({ ...strip(x), p: x.p.slice() })), images: pg.images.map(strip), texts: pg.texts.map(strip) };
+}
+function copyPageTo(from, to) {
+  if (to.pages.length >= MAX_PAGES) { toast('That pad already has 5 pages.'); return; }
+  flushBend(from); if (editing && editing.pad === from) finishEdit();
+  const copy = clonePage(page(from));
+  const at = to === from ? from.cur + 1 : to.pages.length;
+  to.pages.splice(at, 0, copy); to.cur = at;
+  if (to.min) { to.min = false; renderDock(); }
+  deselect(to); layout(to); activate(to); markDirty();
+  toast(to === from ? `Copied as page ${at + 1}` : `Copied to ${to.name || 'the pad'}, page ${at + 1} of ${to.pages.length}`);
+}
+padMenu.addEventListener('click', e => {
+  const b = e.target.closest('button[data-to]'); if (!b || b.disabled || !padMenuFrom) return;
+  const from = padMenuFrom, to = state.pads.find(p => p.id === b.dataset.to);
+  padMenu.classList.remove('show'); if (to) copyPageTo(from, to);
+});
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#padMenu,[data-a=copypg]')) padMenu.classList.remove('show'); }, true);
+
 /* ---------- toolbar settings ---------- */
 function applyToolbar() {
   $('#tbStyle').textContent = settings.hidden.map(k => `.pad [data-k="${k}"]{display:none!important}`).join('\n');
@@ -987,6 +1106,8 @@ function onClick(pad, e) {
   }
   switch (d.a) {
     case 'shapemenu': openShapeMenu(pad, b); break;
+    case 'zoom': { const Z = zoomOf(pg); Z.z = 1; Z.ox = 0; Z.oy = 0; viewChanged(pad); break; }
+    case 'copypg': openPadMenu(pad, b); break;
     case 'copyall': copyImage(padCanvas(pad), fileBase(pad) + '-all-pages'); break;
     case 'prev': if (pad.cur > 0) { deselect(pad); pad.cur--; layout(pad); schedulePersist(); } break;
     case 'next': if (pad.cur < pad.pages.length - 1) { deselect(pad); pad.cur++; layout(pad); schedulePersist(); } break;
@@ -1052,12 +1173,13 @@ function layout(pad) {
   const dw = Math.max(1, Math.round(pg.w * s)), dh = Math.max(1, Math.round(pg.h * s));
   const dpr = window.devicePixelRatio || 1;
   v.s = s; v.k = dw * dpr / pg.w;
+  clampZoom(pg);
   v.stage.style.width = dw + 'px'; v.stage.style.height = dh + 'px';
   for (const c of [v.paperCv, v.imgCv, v.inkCv, v.ovCv]) {
     c.width = Math.round(dw * dpr); c.height = Math.round(dh * dpr); c.style.width = dw + 'px'; c.style.height = dh + 'px';
   }
   v.el.style.width = Math.max(dw + 14, 340) + 'px';
-  renderPaper(pad); renderAll(pad); updateUI(pad);
+  renderPaper(pad); renderAll(pad); updateUI(pad); updateZoomUI(pad);
   v.chromeH = v.el.offsetHeight - dh;
   place(pad);
   if (editing && editing.pad === pad) sizeEditor();
@@ -1069,7 +1191,27 @@ function place(pad) {
   pad.y = Math.round(clamp(pad.y, 0, Math.max(0, dh - 40)));
   v.el.style.left = pad.x + 'px'; v.el.style.top = pad.y + 'px';
 }
-const prep = (v, g) => { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, g.canvas.width, g.canvas.height); g.setTransform(v.k, 0, 0, v.k, 0, 0); };
+const prep = (v, g) => {
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, g.canvas.width, g.canvas.height);
+  const Z = zoomOf(page(v.pad)), k = v.k * Z.z;
+  g.setTransform(k, 0, 0, k, -Z.ox * k, -Z.oy * k);
+};
+function viewChanged(pad) {                       // the zoom or position changed: redraw every layer
+  renderPaper(pad); renderAll(pad); updateZoomUI(pad);
+  if (editing && editing.pad === pad) sizeEditor();
+}
+function zoomAt(pad, x, y, z) {                   // zoom so the page point under (x, y) on screen stays put
+  const v = views.get(pad.id), pg = page(pad), Z = zoomOf(pg);
+  const px = x / (v.s * Z.z) + Z.ox, py = y / (v.s * Z.z) + Z.oy;
+  Z.z = clamp(z, 1, ZMAX); Z.ox = px - x / (v.s * Z.z); Z.oy = py - y / (v.s * Z.z);
+  clampZoom(pg); viewChanged(pad);
+}
+function updateZoomUI(pad) {
+  const v = views.get(pad.id); if (!v) return;
+  const z = zoomOf(page(pad)).z, b = $('[data-a=zoom]', v.el);
+  b.classList.toggle('hide', z <= 1);
+  b.textContent = '🔍 ' + Math.round(z * 100) + '%';
+}
 function renderPaper(pad) { const v = views.get(pad.id); prep(v, v.paperCtx); drawPaper(v.paperCtx, page(pad)); }
 function renderImages(pad) { const v = views.get(pad.id); if (!v) return; prep(v, v.imgCtx); drawImages(v.imgCtx, page(pad), v.sel, v.xf); drawTexts(v.imgCtx, page(pad), v.sel, v.xf); }
 function renderInk(pad) {
@@ -1078,7 +1220,7 @@ function renderInk(pad) {
 }
 function renderOverlay(pad) {
   const v = views.get(pad.id), g = v.ovCtx, pg = page(pad); prep(v, g);
-  const px = 1 / v.s;
+  const px = 1 / zs(v, pg), Z = zoomOf(pg), k = zs(v, pg);
   g.strokeStyle = '#2563eb'; g.lineWidth = 1.5 * px;
   if (v.lasso && v.lasso.length >= 4) {
     const L = v.lasso;
@@ -1107,8 +1249,8 @@ function renderOverlay(pad) {
   if (b && v.mode !== 'move' && v.mode !== 'scale') {
     bar.classList.add('show');
     const sw = pg.w * v.s, sh = pg.h * v.s, bw = bar.offsetWidth, bh = bar.offsetHeight;
-    let top = b.y * v.s - bh - 8; if (top < 2) top = (b.y + b.h) * v.s + 12;
-    bar.style.left = clamp(b.x * v.s, 2, Math.max(2, sw - bw - 2)) + 'px';
+    let top = (b.y - Z.oy) * k - bh - 8; if (top < 2) top = (b.y + b.h - Z.oy) * k + 12;
+    bar.style.left = clamp((b.x - Z.ox) * k, 2, Math.max(2, sw - bw - 2)) + 'px';
     bar.style.top = clamp(top, 2, Math.max(2, sh - bh - 2)) + 'px';
   } else bar.classList.remove('show');
 }
@@ -1527,7 +1669,7 @@ document.addEventListener('pointerdown', e => {
 });
 const typing = t => t && t.matches && t.matches('input,select,textarea');
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { shapeMenu.classList.remove('show'); closeOpenChoice(); disarm(); document.querySelectorAll('.panel').forEach(p => p.classList.remove('show')); const p = activePad(); if (p) deselect(p); return; }
+  if (e.key === 'Escape') { shapeMenu.classList.remove('show'); padMenu.classList.remove('show'); closeOpenChoice(); disarm(); document.querySelectorAll('.panel').forEach(p => p.classList.remove('show')); const p = activePad(); if (p) deselect(p); return; }
   if (typing(e.target)) return;
   const pad = activePad(); if (!pad) return;
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();

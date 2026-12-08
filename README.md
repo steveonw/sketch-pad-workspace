@@ -15,11 +15,13 @@ It's one HTML file with no install, no account and no server. It works offline.
 
 - **Up to 5 floating pads at once.** Drag a pad by its title bar, rename it, minimize it to the bottom bar, or close it. **Tile** lines up all open pads.
 - **Up to 5 pages per pad.** Use ◀ ▶ ＋ 🗑 in the title bar. For example, keep notes on one page and refer to them while you work on another.
+- **⧉ Copy a page** to another pad (it goes on the end) or into the same pad (right after this page). Full pads (5 pages) and pinned pads are greyed out.
+- **Zoom in to write small.** Pinch with two fingers to zoom up to 400%, and move two fingers together to pan. On a computer, use Ctrl/⌘ + scroll or a trackpad pinch, then scroll to pan. Every tool works while zoomed. The **🔍** button at the bottom shows the zoom level; tap it to see the whole page again.
 - **Page size that locks.** Each page starts unlocked: pick **S / M / L**, or drag the ◢ corner to any size. Once the page has ink, text or a picture, its size locks 🔒, so moving, minimizing or resizing the window can't smear it. Clearing the page unlocks it, and ↶ brings everything back.
 - **Never smears.** Strokes are saved as points on the page, not as a bitmap, so the page always redraws sharp at any screen size.
 - **📌 Pin** keeps a pad on top and read-only, so it works as a reference sheet while you draw in another pad.
 - **Tools:** pen, shapes (line, arrow, rectangle, circle/ellipse, curve), text boxes, eraser, stroke eraser, select, 6 colors, 3 widths, undo/redo (Ctrl/⌘+Z, Ctrl/⌘+Y), and plain, graph, lined or dot paper.
-- **Pen only:** on *Auto*, finger and palm touches stop drawing once a stylus is used. You can also set it to *On* or *Off*.
+- **Pen only:** on *Auto*, finger and palm touches stop drawing once a stylus is used. You can also set it to *On* or *Off*. Two fingers still zoom, and while zoomed one finger pans.
 
 ## Shapes
 
@@ -113,11 +115,6 @@ It combines ideas from two earlier projects:
 
 - [EquationWright](https://github.com/steveonw/equationwright): the floating scratch pad with multiple pages and paper types.
 - [Flip & Sketch Tutor](https://github.com/steveonw/flip-sketch-tutor): the stroke-based pad that never smears, and the size lock once there's ink.
-
-## Ideas for later
-
-- Pinch to zoom and two-finger pan on a page (planned for 1.4)
-- Copy a whole page from one pad to another
 
 ## License
 
