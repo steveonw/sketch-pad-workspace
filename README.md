@@ -18,8 +18,16 @@ It's one HTML file with no install, no account and no server. It works offline.
 - **Page size that locks.** Each page starts unlocked: pick **S / M / L**, or drag the ◢ corner to any size. Once the page has ink, text or a picture, its size locks 🔒, so moving, minimizing or resizing the window can't smear it. Clearing the page unlocks it, and ↶ brings everything back.
 - **Never smears.** Strokes are saved as points on the page, not as a bitmap, so the page always redraws sharp at any screen size.
 - **📌 Pin** keeps a pad on top and read-only, so it works as a reference sheet while you draw in another pad.
-- **Tools:** pen, straight line, text boxes, eraser, stroke eraser, select, 6 colors, 3 widths, undo/redo (Ctrl/⌘+Z, Ctrl/⌘+Y), and plain, graph, lined or dot paper.
+- **Tools:** pen, shapes (line, arrow, rectangle, circle/ellipse, curve), text boxes, eraser, stroke eraser, select, 6 colors, 3 widths, undo/redo (Ctrl/⌘+Z, Ctrl/⌘+Y), and plain, graph, lined or dot paper.
 - **Pen only:** on *Auto*, finger and palm touches stop drawing once a stylus is used. You can also set it to *On* or *Off*.
+
+## Shapes
+
+- The **╱▾** button draws shapes. Tap **▾** to pick **Line** (the default), **Arrow**, **Rectangle**, **Circle / ellipse** or **Curve**. The button then shows the shape you picked.
+- Drag to draw. Lines snap to 45° angles, and rectangles and ellipses snap to a perfect square or circle when you're close. On a keyboard, hold Shift to force it.
+- **Curve (3 points):** drag from start to end, then drag anywhere to bend it through that point. A tap keeps it straight.
+- With **Select**, the corner square on a single shape **stretches** it, and the round dot on a curve **re-bends** it.
+- Shapes are stored as shapes, not as hundreds of points, so they stay crisp and keep files small.
 
 ## Text boxes
 
@@ -54,6 +62,7 @@ It's one HTML file with no install, no account and no server. It works offline.
 |---|---|
 | **Copy image** | Copies the current page as a picture, ready to paste into Claude or another AI chat. If the browser blocks the clipboard, it saves a PNG instead. |
 | **PNG** | Saves the current page (2× resolution, white background). |
+| **Copy all** | Copies every page of the pad as one tall picture, ready to paste into an AI chat. |
 | **All pages** | Saves every page of the pad as one tall picture, with each page labeled. This is good for "here are my notes and my work." |
 | **Share** | On tablets and phones that support it, opens the share sheet. |
 
@@ -69,10 +78,21 @@ It's one HTML file with no install, no account and no server. It works offline.
 - **Clear saved data** erases every pad, page and picture saved in this browser and starts fresh.
   - It asks twice: **Yes, erase / No**, with a **Save a copy first** link.
   - Tapping anywhere else, or waiting a few seconds, cancels it. The **Clear**, **Delete page** and **Close** buttons work the same way.
-- **Save** downloads the whole workspace, pictures included, as a `.json` file. **Open** loads it back, on this device or another one. A red dot on **Save** means there are changes you haven't saved to a file.
+- **Toolbar:** untick buttons you don't use (for example pictures or paper type) to get a shorter toolbar. **Reset toolbar** brings them all back.
+- **Save** downloads the whole workspace, pictures included, as a `.json` file. **Open** loads one. If you already have pads open, it asks whether to **add** the file's pads next to yours (up to 5 in total) or **replace everything**. A red dot on **Save** means there are changes you haven't saved to a file.
 - The page warns you before closing if work would be lost, for example with autosave off.
 
 **On an iPad or iPhone:** open it from a Home Screen icon (**Share → Add to Home Screen**). Safari can delete data saved by websites after 7 days of not visiting them, but Home Screen web apps are exempt.
+
+## Making worksheets with code or an AI
+
+Workspace files are plain JSON, so worksheets can be generated:
+
+- [`WORKSPACE_SCHEMA.md`](WORKSPACE_SCHEMA.md) describes the format: coordinates, pads, pages, shapes, text boxes, pictures, and a checklist for good layouts.
+- [`tools/sketchpad.py`](tools/sketchpad.py) is a small Python helper with no dependencies. It has `text`, `line`, `arrow`, `rect`, `circle`, `curve` and `arc`, plus recipes like `header`, `footer`, `table`, `integral`, `unit_circle`, `axes(...).plot(f)` and `answer_line`. `save()` warns about text that runs off the page or overlaps.
+- Examples: [`examples/make_sample.py`](examples/make_sample.py) builds [`examples/sample-worksheet.json`](examples/sample-worksheet.json). [`examples/dirty-circle.json`](examples/dirty-circle.json) is a 5-page MTH 263 practice set with a pinned answer key.
+
+To use one, open the `.json` file with **Open**.
 
 ## Background
 
@@ -83,7 +103,7 @@ It combines ideas from two earlier projects:
 
 ## Ideas for later
 
-- Pinch to zoom and two-finger pan on a page
+- Pinch to zoom and two-finger pan on a page (planned for 1.4)
 - Copy a whole page from one pad to another
 
 ## License
