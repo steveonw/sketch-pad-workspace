@@ -3,7 +3,30 @@
 **For:** an AI picking up this work (or the person handing it over).
 **Status (December 2026):** the merged skill `narrated-explainer-video-test` passed **two cold tests** in round 1: a full remake of "Riemann Sums the Long Way" and a new 4:26 lesson. Everything they found is fixed in the version in this folder. **Round 2 is a short cold test of the fixed version**, on a different topic and theme, to check the instructions still read clean. Nothing replaces the current skills until round 2 passes.
 
-## Round 2: what to do now
+## Round 2 (done): results
+
+Two fresh AIs, both on non-math topics (neither used the compound-interest prompt; both went further from the example):
+
+| | Invented travel pitch ("Vellmere") | "How a gun works" (mechanism, safety rules) |
+|---|---|---|
+| Length, scenes | 2:31, 6 scenes (5 drawn, 1 still) | 3:54, 7 scenes (5 drawn, 2 still) |
+| Scene changes | 1.63-1.65 s | 1.57-1.71 s |
+| Loudness | -17.6 LUFS (limiter cap, reported) | -19.1 LUFS (limiter cap, reported) |
+| `check()`, `check_audio` | 0 problems, OK | 0 problems, OK |
+| Facts | 15/15 in code | counts and lists in code, the rest by hand |
+
+Neither run crashed, and neither needed any cue retimed after voicing. Fixed afterwards, because real videos hit them:
+- Highlights in a spoken list piled up ("case, powder, primer and bullet" left four boxes stacked). Each highlight now hands over to the next one in the same sentence.
+- Moving parts couldn't draw filled shapes, and both testers fell back on raw skia. Added `d.polygon` and `d.rect`.
+- The overlap warning blamed tall formulas when a moving part's box was the cause. It now names the real cause.
+- Contact-sheet frames caught the next box half drawn. Each frame is now taken before the next animation starts.
+- Added `b.curve(closed=True, fill=)` for blobs and islands, and `b.arc_between(..., bend=)` for routes. (A curve through 3 points had made a kinked route.)
+- Placing labels by hand was the slowest step for both testers. Added `b.label(part, text)`, which puts the text beside a shape, clear of other ink.
+- Instructions: added `L.sentences()`, fixed parts plus a live function in one part, `b.color("bg")`, the bar-chart values, facts that aren't numbers, the typical loudness (-16 to -19 LUFS), and the pip flag.
+
+**Still untested by a cold run:** the light theme, several voices, a recorded narration, 10+ minutes. Test them when a real video needs them.
+
+## Round 2: the original prompt
 
 1. Install `narrated-explainer-video-test.skill` from this folder (it replaces the round-1 copy).
 2. Paste this prompt to a fresh AI:
