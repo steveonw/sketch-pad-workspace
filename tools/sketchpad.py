@@ -25,11 +25,23 @@ Quick start
     ...
     ws.save("my-worksheet.json")              # prints any layout warnings first
 
+Reviewing finished work
+-----------------------
+    ws = Workspace.load("finished.json")      # a file saved from the app
+    work = ws.pads[0]
+    review = ws.pad("Review", pinned=True)
+    pg = review.copy_page(work.pages[1], title="REVIEW 2/5")   # their ink, plus room for marks
+    pg.circle_mistake(400, 380, 180, 40, "sign: cos(2π/3) = −1/2 (Q II)")
+    pg.tick(760, 395)
+    ws.save("finished-reviewed.json")
+
 Coordinates are page units: (0, 0) is the top-left corner of the page, x grows right,
 y grows down. One unit is one screen pixel at 100% zoom.
 """
+import copy
 import json
 import math
+import random
 
 __all__ = ["Workspace", "Pad", "Page", "Axes", "PAGE_SIZES", "COLORS"]
 
@@ -42,7 +54,7 @@ COLORS = {
     "faint": "#cbd5e1",   # table lines, answer lines
 }
 LINE_HEIGHT = 1.3        # text line height = size * 1.3 (same as the app)
-CHAR_W = 0.56            # average glyph width / font size, used only to estimate wrapping
+CHAR_W = 0.52            # average glyph width / font size, used only to estimate wrapping
 MAX_PADS, MAX_PAGES = 5, 5
 
 
@@ -59,11 +71,36 @@ class Workspace:
 
     def __init__(self):
         self.pads = []
+        self.images = {}
         self._n = 0
+        self._prefix = "".join(random.choice("abcdefghjkmnpqrstuvwxyz") for _ in range(3))
 
     def _id(self):
         self._n += 1
-        return "w%06d" % self._n
+        return "%s%05d" % (self._prefix, self._n)
+
+    @classmethod
+    def load(cls, path):
+        """Read a workspace file saved by the app (or by this module) so you can add to it."""
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        if not isinstance(data, dict) or not isinstance(data.get("pads"), list):
+            raise ValueError("not a Sketch Pads workspace file")
+        ws = cls()
+        ws.images = dict(data.get("images") or {})
+        for pd in data["pads"][:MAX_PADS]:
+            pad = Pad(ws, pd.get("name", "Pad"), bool(pd.get("pinned")), bool(pd.get("min")),
+                      pd.get("x", 8), pd.get("y", 8), pd.get("color", COLORS["ink"]),
+                      pd.get("width", 2), pd.get("textSize", 20))
+            pad.extra = {k: pd[k] for k in ("cur", "tool", "shape") if k in pd}
+            for pg in pd.get("pages", [])[:MAX_PAGES]:
+                page = Page(ws, pg.get("w", 800), pg.get("h", 560), pg.get("paper", "plain"))
+                page.strokes = list(pg.get("strokes", []))
+                page.texts = list(pg.get("texts", []))
+                page.images = list(pg.get("images", []))
+                pad.pages.append(page)
+            ws.pads.append(pad)
+        return ws
 
     def pad(self, name, pinned=False, minimized=False, x=None, y=8, color="ink", width=2, text_size=20):
         """Add a pad. Without x, each new pad is placed to the right of the previous one,
@@ -77,8 +114,10 @@ class Workspace:
         return p
 
     def to_dict(self):
+        used = {i["img"] for p in self.pads for pg in p.pages for i in pg.images}
         return {"app": "sketch-pad-workspace", "version": 3,
-                "pads": [p.to_dict() for p in self.pads], "images": {}}
+                "pads": [p.to_dict() for p in self.pads],
+                "images": {k: v for k, v in self.images.items() if k in used}}
 
     def check(self):
         """Return a list of layout warnings (text running off the page, overlapping text, ...)."""
@@ -102,6 +141,7 @@ class Pad:
         self.ws, self.name, self.pinned, self.minimized = ws, name, pinned, minimized
         self.x, self.y, self.color, self.width, self.text_size = x, y, color, width, text_size
         self.pages = []
+        self.extra = {}
 
     def _width(self):
         return max([pg.w for pg in self.pages] or [PAGE_SIZES["L"][0]]) + 14
@@ -117,10 +157,30 @@ class Pad:
         self.pages.append(pg)
         return pg
 
+    def copy_page(self, src, title=None, title_color="red"):
+        """Add a copy of another page (paper, ink, shapes, text and pictures, with new ids).
+        Useful for a review pad: copy the student's page, then add marks on top.
+        title, if given, is written small in the top-right corner."""
+        if len(self.pages) >= MAX_PAGES:
+            raise ValueError("a pad holds at most 5 pages")
+        pg = Page(self.ws, src.w, src.h, src.paper)
+        for attr in ("strokes", "texts", "images"):
+            items = copy.deepcopy(getattr(src, attr))
+            for it in items:
+                it["id"] = self.ws._id()
+            setattr(pg, attr, items)
+        if title:
+            pg.text(src.w - 220, 12, title, 14, title_color, 200)
+        self.pages.append(pg)
+        return pg
+
     def to_dict(self):
-        return {"name": self.name, "x": self.x, "y": self.y, "min": self.minimized, "pinned": self.pinned,
-                "cur": 0, "tool": "pen", "shape": "line", "color": self.color, "width": self.width,
-                "textSize": self.text_size, "pages": [pg.to_dict() for pg in self.pages]}
+        d = {"name": self.name, "x": self.x, "y": self.y, "min": self.minimized, "pinned": self.pinned,
+             "cur": 0, "tool": "pen", "shape": "line", "color": self.color, "width": self.width,
+             "textSize": self.text_size, "pages": [pg.to_dict() for pg in self.pages]}
+        d.update(self.extra)
+        d["cur"] = min(d.get("cur", 0), max(0, len(self.pages) - 1))
+        return d
 
 
 class Page:
@@ -128,7 +188,7 @@ class Page:
 
     def __init__(self, ws, w, h, paper):
         self.ws, self.w, self.h, self.paper = ws, w, h, paper
-        self.strokes, self.texts = [], []
+        self.strokes, self.texts, self.images = [], [], []
         self.cursor = 94          # used by para(): where the next paragraph goes
 
     # ---------- text ----------
@@ -331,6 +391,65 @@ class Page:
             self.text(X0 - 10, T - (tick_size + 2) * LINE_HEIGHT - 2, y_label, tick_size + 2, "muted", 60)
         return ax
 
+    # ---------- reading finished work ----------
+    def handwriting(self, x=0, y=0, w=None, h=None):
+        """Pen strokes (the person's ink) whose middle lies in the box; default: the whole page.
+        Handy for finding the work that belongs to a question: pass the area under it."""
+        w = self.w if w is None else w
+        h = self.h if h is None else h
+        out = []
+        for s in self.strokes:
+            if s.get("t") != "pen":
+                continue
+            xs, ys = s["p"][0::2], s["p"][1::2]
+            cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+            if x <= cx <= x + w and y <= cy <= y + h:
+                out.append(s)
+        return out
+
+    @staticmethod
+    def bbox(items):
+        """(x, y, w, h) around strokes and/or text boxes, or None."""
+        xs, ys = [], []
+        for it in items:
+            if "p" in it:
+                xs += it["p"][0::2]
+                ys += it["p"][1::2]
+            else:
+                xs += [it["x"], it["x"] + it["w"]]
+                ys += [it["y"], it["y"] + Page.text_height(it["s"], it["size"], it["w"])]
+        if not xs:
+            return None
+        return (min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys))
+
+    def questions(self):
+        """Typed text on the page, top to bottom: [(y, x, text), ...]."""
+        return sorted((t["y"], t["x"], t["s"]) for t in self.texts)
+
+    # ---------- review marks ----------
+    def circle_mistake(self, x, y, w, h, note=None, color="red", note_w=260, where="below"):
+        """Red ellipse around (x, y, w, h), with an optional note "below" it (default) or to its "right"."""
+        self.ellipse(x - 6, y - 6, w + 12, h + 12, color, 2.5)
+        if note:
+            if where == "right" and x + w + 14 + 80 <= self.w - 10:
+                nx, ny = x + w + 14, y
+            else:
+                nx, ny = max(10, x - 6), y + h + 8
+            self.text(nx, ny, note, 15, color, min(note_w, self.w - nx - 10))
+
+    def note(self, x, y, s, color="red", size=15, w=260):
+        return self.text(x, y, s, size, color, min(w, self.w - x - 10))
+
+    def tick(self, x, y, size=22, color="green"):
+        """A tick mark whose bottom point is near (x, y)."""
+        return self.freehand([(x - size * 0.45, y - size * 0.45), (x, y), (x + size * 0.8, y - size * 0.9)], color, 3)
+
+    def cross(self, x, y, size=18, color="red"):
+        """An X centered on (x, y)."""
+        h = size / 2
+        self.line(x - h, y - h, x + h, y + h, color, 3)
+        return self.line(x - h, y + h, x + h, y - h, color, 3)
+
     # ---------- checks ----------
     def check(self):
         warns = []
@@ -359,7 +478,7 @@ class Page:
 
     def to_dict(self):
         return {"w": self.w, "h": self.h, "paper": self.paper, "strokes": self.strokes,
-                "images": [], "texts": self.texts}
+                "images": self.images, "texts": self.texts}
 
 
 class Axes:

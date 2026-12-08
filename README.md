@@ -84,13 +84,26 @@ It's one HTML file with no install, no account and no server. It works offline.
 
 **On an iPad or iPhone:** open it from a Home Screen icon (**Share → Add to Home Screen**). Safari can delete data saved by websites after 7 days of not visiting them, but Home Screen web apps are exempt.
 
+## Using it with an AI
+
+Point any AI assistant at this repository. [`AGENTS.md`](AGENTS.md) sends it to a **starter skill**, [`skills/sketch-pads/SKILL.md`](skills/sketch-pads/SKILL.md), which teaches it to:
+
+- **make worksheets** (with a pinned answer key) and notes or diagrams for Sketch Pads
+- **review finished work**: you send your saved `.json` plus an **All pages** picture, and it checks the answers (exactly, with SymPy, where it can), circles the first mistake in each problem on a separate **Review** pad, and builds a short follow-up drill
+
+The skill has a **Make it yours** section (course, page size, colors, review mode, drill size, tone) that an AI can adjust to its own style or to you. Your own pads are never changed; reviews always go in a new pad.
+
 ## Making worksheets with code or an AI
 
 Workspace files are plain JSON, so worksheets can be generated:
 
 - [`WORKSPACE_SCHEMA.md`](WORKSPACE_SCHEMA.md) describes the format: coordinates, pads, pages, shapes, text boxes, pictures, and a checklist for good layouts.
 - [`tools/sketchpad.py`](tools/sketchpad.py) is a small Python helper with no dependencies. It has `text`, `line`, `arrow`, `rect`, `circle`, `curve` and `arc`, plus recipes like `header`, `footer`, `table`, `integral`, `unit_circle`, `axes(...).plot(f)` and `answer_line`. `save()` warns about text that runs off the page or overlaps.
-- Examples: [`examples/make_sample.py`](examples/make_sample.py) builds [`examples/sample-worksheet.json`](examples/sample-worksheet.json). [`examples/dirty-circle.json`](examples/dirty-circle.json) is a 5-page MTH 263 practice set with a pinned answer key.
+- [`tools/verify_math.py`](tools/verify_math.py) checks math exactly with SymPy, for example `python tools/verify_math.py antiderivative "sin x" "-cos x + C"`. It reads π, √, ² and − the way people type them.
+- Examples:
+  - [`examples/make_sample.py`](examples/make_sample.py) builds [`examples/sample-worksheet.json`](examples/sample-worksheet.json).
+  - [`examples/dirty-circle.json`](examples/dirty-circle.json) is a 5-page MTH 263 practice set with a pinned answer key.
+  - [`examples/make_review_example.py`](examples/make_review_example.py) builds [`examples/dirty-circle-reviewed.json`](examples/dirty-circle-reviewed.json), which shows answers checked and a Review pad with ticks and circled mistakes.
 
 To use one, open the `.json` file with **Open**.
 

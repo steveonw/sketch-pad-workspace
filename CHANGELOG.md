@@ -1,5 +1,12 @@
 # Changelog
 
+## AI starter kit (tools only; the app is unchanged at 1.3.0)
+- `AGENTS.md` (and `CLAUDE.md`) point AI assistants to a starter skill.
+- `skills/sketch-pads/SKILL.md`: a model-neutral skill for making worksheets, reviewing finished work (speed or verified), follow-up drills and notes. Its **Make it yours** section has defaults an AI can adapt.
+- `tools/verify_math.py`: exact checks with SymPy (`value`, `equal`, `derivative`, `antiderivative`, `integral`, `solve`) that accept π, √, ² and −.
+- `tools/sketchpad.py` can now load finished files (`Workspace.load`), read them (`handwriting()`, `questions()`, `bbox()`), copy pages (`copy_page`) and add review marks (`tick`, `cross`, `circle_mistake`, `note`). Pictures are kept. Text-width estimates are tighter, so there are fewer false overlap warnings.
+- `examples/make_review_example.py` and `dirty-circle-reviewed.json` show a complete review.
+
 ## 1.3.0
 - **Shapes (╱▾):** line (default), arrow, rectangle, circle/ellipse and a 3-point **curve**, chosen from a small menu on one button. Lines snap to 45°, and boxes and circles snap to square (or hold Shift).
 - **Curve:** drag start to end, then drag to bend. With Select, a dot re-bends it. In files, a curve passes through any number of points, so plots are easy to generate.
