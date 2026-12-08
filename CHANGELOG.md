@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0
+- **Shapes (╱▾):** line (default), arrow, rectangle, circle/ellipse and a 3-point **curve**, chosen from a small menu on one button. Lines snap to 45°, and boxes and circles snap to square (or hold Shift).
+- **Curve:** drag start to end, then drag to bend. With Select, a dot re-bends it. In files, a curve passes through any number of points, so plots are easy to generate.
+- **Select** stretches a single shape freely with the corner square.
+- **Toolbar settings** in ⚙: choose which buttons show, plus **Reset toolbar**.
+- **Open → Add or Replace:** add a file's pads next to yours (up to 5), or replace everything, with a "Save my current pads first" link.
+- **Copy all:** copies every page of a pad as one picture.
+- Files are now `version: 3`. Files from 1.0–1.2 still open, and an old "line" tool setting becomes the shape tool.
+- New **WORKSPACE_SCHEMA.md**, **tools/sketchpad.py** (a worksheet helper with a layout check) and **examples/** (a generated sample, and Dirty Circle with layout fixes and native circles, now 59 KB instead of 106 KB).
+
 ## 1.2.0
 - **Text boxes (T):** tap and type, wrapping to the box width, in the current color, in Small / Medium / Large text.
 - Edit by tapping with T or double-tapping with Select. Erasing all the words deletes the box.
