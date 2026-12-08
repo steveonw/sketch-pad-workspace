@@ -1,11 +1,24 @@
 # AI handoff: testing the merged explainer-video skill
 
 **For:** an AI picking up this work (or the person handing it over).
-**Status (December 2026):** a merged skill, `narrated-explainer-video-test`, is built and has passed the author's own tests. It now needs a **cold test**: a different AI using only the skill's instructions makes a full video and reports what was unclear or broke. Nothing replaces the current skills until the merged one beats both.
+**Status (December 2026):** the merged skill `narrated-explainer-video-test` passed **two cold tests** in round 1: a full remake of "Riemann Sums the Long Way" and a new 4:26 lesson. Everything they found is fixed in the version in this folder. **Round 2 is a short cold test of the fixed version**, on a different topic and theme, to check the instructions still read clean. Nothing replaces the current skills until round 2 passes.
+
+## Round 2: what to do now
+
+1. Install `narrated-explainer-video-test.skill` from this folder (it replaces the round-1 copy).
+2. Paste this prompt to a fresh AI:
+
+> Use the narrated-explainer-video-test skill to make a 2-3 minute explainer on how compound interest grows: 4-5 scenes, the light theme, at least one bar chart or graph that builds up as it's narrated, and one still recap scene. Follow the skill's instructions only. Hand back final.mp4, contact_sheets.pdf, validation.md and TEST_NOTES.md.
+
+3. Measure what comes back with `python measure.py final.mp4 frames/` and read TEST_NOTES.md.
+
+This topic deliberately avoids the Riemann example and uses the light theme and a chart, which round 1 never tried.
+
+## Round 1 (done)
 
 This folder is separate from Sketch Pads itself. It is only here so the handoff lives in one place.
 
-## Your job (the cold test)
+### The round-1 task
 
 1. Install `narrated-explainer-video-test.skill` (in this folder) as a skill, or unzip it and read its `SKILL.md`.
 2. Follow **only** the skill's instructions. Don't read this sheet's "History" section until you're done: knowing the answers spoils the test.
@@ -67,12 +80,32 @@ The source videos (v1, v2) and the timing experiment clips are not in the reposi
 - **Test before replacing anything.** The current skills stay until the merged one beats them on a full video.
 - Dropped from the old skill (person informed): panel pages, camera close-ups, per-scene audio files, SRT/VTT/JSON timestamp input.
 
+### Round 1 cold tests: results and fixes
+
+- **Remake from this sheet's prompt (v3):** all 11 scenes, 84 sentences word for word, 7:12. Scene changes took 1.6 s, loudness was -16.1 LUFS, 0 highlights cut through text, and 98/98 facts were checked. The best of the three versions.
+- **A new lesson from the person's own prompt:** y = x² + 1 on [0, 3], 8 scenes, 4:26, about 10 minutes end to end. It passed every target.
+- **Fixed after round 1:**
+  - A drawing cued after a scene's last word was cut off by the fade. Narration now gets a longer pause there (and says so); with an outside recording, the check flags it.
+  - `[wait N]` on a scene's last line now keeps that board fully up for N s, so a quiz timer finishes.
+  - Levelling was silently compressing while claiming to be linear. It now uses a stated limiter, then a gain.
+  - Added `live(box=)` so highlights can include moving parts.
+  - The overlap check now includes formulas.
+  - Clock rounding ("5:60.0") fixed.
+  - The pace summary prints, the recogniser is found in a `models/` folder and remembered, and `check()` notes when its timing was only estimated.
+  - Contact sheets show whole sentences.
+  - New `spoken.py` turns numbers into spoken words for validate.py.
+  - The preview length estimate is now within about 1%.
+  - Added a model download snippet.
+  - Added `b.column()`, which stacks text and formulas by their real height. Laying out the right-hand column was the slowest step in both tests.
+  - Added `pauses="natural"` as an option.
+- **Still for a person's ear:** how much limiting the voice can take (about 7-10 dB at -16 LUFS; -18 needs about 2 dB less), and even versus natural pauses.
+
 ### Known limits and open questions
 
-- Not yet tried: a full 10+ minute video (the cold test is the first), several voices, a real recorded narration through `use_labels`, the light theme across several scenes.
+- Not yet tried: a 10+ minute video, several voices, a real recorded narration through `use_labels`, the light theme across several scenes (round 2 covers this).
 - During a cross-fade the two scenes' titles overlap for a moment.
 - `[trace]` on the light theme draws red over blue lines, which reads as purple. It works, but watch how it looks.
-- The board code for 11 scenes will be around 600 lines. Watch whether that's where the time goes.
+- Board code ran 331 lines for 8 scenes in round 1. Laying it out took the most time, which is why `b.column()` was added.
 
 ### After the cold test
 
