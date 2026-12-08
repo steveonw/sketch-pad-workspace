@@ -1,11 +1,42 @@
-# AI handoff: testing the merged explainer-video skill
+# AI handoff: the merged explainer-video skill
 
-**For:** an AI picking up this work (or the person handing it over).
-**Status (December 2026):** the merged skill `narrated-explainer-video-test` passed **two cold tests** in round 1: a full remake of "Riemann Sums the Long Way" and a new 4:26 lesson. Everything they found is fixed in the version in this folder. **Round 2 is a short cold test of the fixed version**, on a different topic and theme, to check the instructions still read clean. Nothing replaces the current skills until round 2 passes.
+**Status (December 2026): done.** The merged skill passed four cold tests and is now the real **`narrated-explainer-video`**. It replaces the old skill of that name, and `board-explainer-video` and the `narrated-explainer-video-test` copy are retired.
 
-## Round 2: what to do now
+- `narrated-explainer-video.skill`: the skill package, ready to install.
+- `narrated-explainer-video/`: the same skill unpacked (`SKILL.md`, `scripts/`, `examples/`), so its code can be read and changed here.
+- `measure.py`: measures a finished video: caption track, chapters, loudness, quiet at scene changes, and the last frame of every scene.
+- `riemann_script.md`: the Riemann narration used in round 1.
 
-1. Install `narrated-explainer-video-test.skill` from this folder (it replaces the round-1 copy).
+**Changing it later:** test the way this was built. Have a fresh AI make a real video from the instructions alone, keep `TEST_NOTES.md`, then fix only what the video actually hit. Don't add features for problems no video has had.
+
+The sections below record how the skill got here.
+
+## Round 2 (done): results
+
+Two fresh AIs, both on non-math topics (neither used the compound-interest prompt; both went further from the example):
+
+| | Invented travel pitch ("Vellmere") | "How a gun works" (mechanism, safety rules) |
+|---|---|---|
+| Length, scenes | 2:31, 6 scenes (5 drawn, 1 still) | 3:54, 7 scenes (5 drawn, 2 still) |
+| Scene changes | 1.63-1.65 s | 1.57-1.71 s |
+| Loudness | -17.6 LUFS (limiter cap, reported) | -19.1 LUFS (limiter cap, reported) |
+| `check()`, `check_audio` | 0 problems, OK | 0 problems, OK |
+| Facts | 15/15 in code | counts and lists in code, the rest by hand |
+
+Neither run crashed, and neither needed any cue retimed after voicing. Fixed afterwards, because real videos hit them:
+- Highlights in a spoken list piled up ("case, powder, primer and bullet" left four boxes stacked). Each highlight now hands over to the next one in the same sentence.
+- Moving parts couldn't draw filled shapes, and both testers fell back on raw skia. Added `d.polygon` and `d.rect`.
+- The overlap warning blamed tall formulas when a moving part's box was the cause. It now names the real cause.
+- Contact-sheet frames caught the next box half drawn. Each frame is now taken before the next animation starts.
+- Added `b.curve(closed=True, fill=)` for blobs and islands, and `b.arc_between(..., bend=)` for routes. (A curve through 3 points had made a kinked route.)
+- Placing labels by hand was the slowest step for both testers. Added `b.label(part, text)`, which puts the text beside a shape, clear of other ink.
+- Instructions: added `L.sentences()`, fixed parts plus a live function in one part, `b.color("bg")`, the bar-chart values, facts that aren't numbers, the typical loudness (-16 to -19 LUFS), and the pip flag.
+
+**Still untested by a cold run:** the light theme, several voices, a recorded narration, 10+ minutes. Test them when a real video needs them.
+
+## Round 2: the original prompt
+
+1. Install the test skill (now retired; use `narrated-explainer-video.skill`).
 2. Paste this prompt to a fresh AI:
 
 > Use the narrated-explainer-video-test skill to make a 2-3 minute explainer on how compound interest grows: 4-5 scenes, the light theme, at least one bar chart or graph that builds up as it's narrated, and one still recap scene. Follow the skill's instructions only. Hand back final.mp4, contact_sheets.pdf, validation.md and TEST_NOTES.md.
