@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0
+- **Zoom and pan:** pinch with two fingers to zoom a page up to 400%, and move two fingers to pan. The page point between your fingers stays under them. On a computer, Ctrl/⌘ + scroll (or a trackpad pinch) zooms at the cursor, and scrolling pans while zoomed.
+- Every tool works while zoomed: pen, shapes, text, select (move, resize, the black bar), both erasers and paste. Eraser and selection reach stay the same size on screen.
+- **🔍 button** in the pad's bottom bar shows the zoom level when zoomed in; tap it to see the whole page.
+- With **Pen only** on, one finger pans a zoomed page instead of doing nothing. A pen keeps drawing if fingers touch the screen.
+- Zoom is per page and only for viewing: it isn't saved in files, and exports, Copy image and All pages always show the whole page.
+- **⧉ Copy page:** copies the current page to another pad (added at the end) or into the same pad (right after this page). Pads that are full or pinned are greyed out. A minimized pad comes back to show the copy.
+
 ## AI starter kit (tools only; the app is unchanged at 1.3.0)
 - `AGENTS.md` (and `CLAUDE.md`) point AI assistants to a starter skill.
 - `skills/sketch-pads/SKILL.md`: a model-neutral skill for making worksheets, reviewing finished work (speed or verified), follow-up drills and notes. Its **Make it yours** section has defaults an AI can adapt.
