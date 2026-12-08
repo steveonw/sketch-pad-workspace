@@ -39,7 +39,7 @@ Run `python measure.py final.mp4 frames/` (in this folder). It prints the number
 | Measure | v1 (old skill) | v2 (board skill, joined by hand) | Merged slice (author) | Target for the cold test |
 |---|---|---|---|---|
 | Quiet at a scene change | not measured | 3.3 s | 1.65 s | under 2 s |
-| Loudness | not measured | -22.5 LUFS | -16.1 LUFS | -16 ± 1 LUFS, peak below -1 dBFS |
+| Loudness | not measured | -22.5 LUFS | -16.1 LUFS | -16 to -19 LUFS, peak below -1 dBFS (the skill caps limiting at 7 dB and says when it lands quieter) |
 | Chapters and caption track | yes | added by hand | automatic | 11 chapters, caption track |
 | Items named in a list land on their words | no motion | all placed before she named them | within 0.07-0.14 s | each on its own word |
 | Formulas | typeset, already on the board | faded in as pictures | typeset, write on | typeset, write on |
@@ -98,7 +98,9 @@ The source videos (v1, v2) and the timing experiment clips are not in the reposi
   - Added a model download snippet.
   - Added `b.column()`, which stacks text and formulas by their real height. Laying out the right-hand column was the slowest step in both tests.
   - Added `pauses="natural"` as an option.
-- **Still for a person's ear:** how much limiting the voice can take (about 7-10 dB at -16 LUFS; -18 needs about 2 dB less), and even versus natural pauses.
+- **Decided by ear after round 1:**
+  - Limiting. 5.6 and 7.6 dB sounded clean; 9.8 dB (a voice with sharp "x" bursts) sounded rough. Limiting is now capped at 7 dB. A voice that would need more lands a little quieter (the cosine example: -18.8 LUFS), and `render` says so.
+  - Pauses. Even 0.45 s gaps were preferred over a varied "natural" rhythm. Even stays the default, with natural as an option.
 
 ### Known limits and open questions
 
