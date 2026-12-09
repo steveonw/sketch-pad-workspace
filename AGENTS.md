@@ -13,6 +13,12 @@ This repository is **Sketch Pad Workspace**, an offline sketch pad in one HTML f
 
 ## Working on the app itself
 
-- `index.html` is the whole app: HTML, CSS and JavaScript in one file, with no build step and no network use. Keep it that way: offline and dependency-free.
+- `index.html` is the whole app: HTML, CSS and JavaScript in one file, with no build step. Keep it offline and dependency-free. Its only network use is optional: **Try a worked example** fetches `examples/dirty-circle-reviewed.json`, from GitHub when the app was opened as a downloaded file.
+- `sw.js` caches the website version for offline use. When you change any file it lists, bump its `CACHE` name.
+- Run `python tests/run_all.py` before and after changing the app (`pip install playwright sympy`, then `playwright install chromium`). Add a test for anything you fix.
 - Saved files must stay readable. When you change the format, update `sanitize()` in `index.html`, `WORKSPACE_SCHEMA.md`, `tools/sketchpad.py` and the `version` number together, and keep old files opening.
 - Add each version to `CHANGELOG.md` and keep `README.md` in step with what the app does.
+
+## Other work kept here
+
+[`video-skill-handoff/`](video-skill-handoff/) is a handoff record for the narrated explainer-video skill made alongside this project: the skill itself, how it was tested, and what was learned. Read its README before changing that skill.

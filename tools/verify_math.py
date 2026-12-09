@@ -40,10 +40,11 @@ _SUP = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789")
 def _clean(s):
     s = str(s).strip()
     s = (s.replace("−", "-").replace("–", "-").replace("×", "*").replace("·", "*").replace("÷", "/")
-          .replace("π", "pi").replace("θ", "theta").replace("∞", "oo").replace("ln", "log"))
+          .replace("π", "pi").replace("θ", "theta").replace("∞", "oo").replace("ln", "log")
+          .replace("^", "**"))                       # sin^2(x) must read like sin²(x)
     s = re.sub(r"([⁰¹²³⁴⁵⁶⁷⁸⁹]+)", lambda m: "**" + m.group(1).translate(_SUP), s)
-    s = re.sub(r"√\s*\(", "sqrt(", s)
-    s = re.sub(r"√\s*([A-Za-z0-9_.]+)", r"sqrt(\1)", s)
+    s = re.sub(r"√\s*\(", " sqrt(", s)              # the space keeps 2x√x from reading as 2*x*s*q*r*t
+    s = re.sub(r"√\s*([A-Za-z0-9_.]+)", r" sqrt(\1)", s)
     s = re.sub(r"\+\s*C\s*$", "", s)                 # constant of integration
     s = re.sub(r"\bd[a-z]\s*$", "", s).strip()       # trailing dx / dt
     return s

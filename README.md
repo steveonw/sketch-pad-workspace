@@ -8,8 +8,10 @@ It's one HTML file with no install, no account and no server. It works offline.
 
 | How | Steps |
 |---|---|
-| Online | If GitHub Pages is on for this repo, go to `https://steveonw.github.io/sketch-pad-workspace/`. On a tablet, choose **Add to Home Screen** from the browser's share menu so it opens like an app. |
+| Online | If GitHub Pages is on for this repo (**Settings → Pages →** deploy from the `main` branch), go to `https://steveonw.github.io/sketch-pad-workspace/`. On a tablet, choose **Add to Home Screen** from the browser's share menu so it opens like an app. After one visit it also works **without internet**. |
 | Offline | Download `index.html` and open it in any modern browser. |
+
+New to it? Tap **?** and then **▶ Try a worked example**. It opens a calculus practice set that an AI has already reviewed, with ticks, circled mistakes and a short drill.
 
 ## What it does
 
@@ -48,7 +50,7 @@ It's one HTML file with no install, no account and no server. It works offline.
   - The black bar has **Cut**, **Copy**, **Delete** and **✓** (done).
 - **📋 Paste** puts what you cut or copied onto the current page, including on another pad or page. If it doesn't fit, it's shrunk to fit.
 - Keyboard: Ctrl/⌘+C, X, V, Delete, and Esc to deselect.
-- **🧽 Eraser** rubs out ink. **⌧ Stroke eraser** removes any whole stroke you touch.
+- **🧽 Eraser** rubs out ink. It really cuts your strokes into pieces, so moving what's left never brings erased ink back. Boxes and arrows keep their sharp corners and heads. **⌧ Stroke eraser** removes any whole stroke you touch.
 - **Undo** steps back one whole action (a stroke, a move, a cut, a clear).
 
 ## Pictures
@@ -108,6 +110,16 @@ Workspace files are plain JSON, so worksheets can be generated:
   - [`examples/make_review_example.py`](examples/make_review_example.py) builds [`examples/dirty-circle-reviewed.json`](examples/dirty-circle-reviewed.json), which shows answers checked and a Review pad with ticks and circled mistakes.
 
 To use one, open the `.json` file with **Open**.
+
+## What's in this repo
+
+| Path | What it is |
+|---|---|
+| `index.html` | The whole app. |
+| `sw.js`, `manifest.webmanifest`, `icons/` | Let the website version install to a Home Screen and work offline. A downloaded `index.html` doesn't need them. |
+| `AGENTS.md`, `skills/`, `tools/`, `examples/`, `WORKSPACE_SCHEMA.md` | The AI starter kit (see above). |
+| `tests/` | Browser tests for the app and tests for `verify_math.py`. Run `python tests/run_all.py` after `pip install playwright sympy` and `playwright install chromium`. |
+| `video-skill-handoff/` | A handoff record for AIs: the narrated explainer-video skill made alongside this project, how it was tested, and what was learned. Start with its README. |
 
 ## Background
 
