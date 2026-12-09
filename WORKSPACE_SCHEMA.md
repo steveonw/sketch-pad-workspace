@@ -3,7 +3,7 @@
 This is the format of the `.json` files that **Save** writes and **Open** reads. It's written for people and AIs who want to **generate** worksheets or notes for Sketch Pads.
 
 - **Easiest route:** use [`tools/sketchpad.py`](tools/sketchpad.py). It writes this format for you, has ready-made pieces (header, table, integral, unit circle, axes and plots), and warns about layout problems.
-- **Examples:** [`examples/sample-worksheet.json`](examples/sample-worksheet.json) is built by [`examples/make_sample.py`](examples/make_sample.py). [`examples/dirty-circle.json`](examples/dirty-circle.json) is a 10-page worksheet with an answer key.
+- **Examples:** [`examples/sample-worksheet.json`](examples/sample-worksheet.json) is built by [`examples/make_sample.py`](examples/make_sample.py). [`examples/dirty-circle.json`](examples/dirty-circle.json) is a 5-page worksheet with a 5-page answer key (10 pages in all).
 - **Version:** this page describes `version: 3` (Sketch Pads 1.3). Shapes other than `line` need 1.3 or later. Older versions skip them when opening.
 
 ## Coordinates
@@ -82,7 +82,7 @@ Every stroke has `id` (a unique string), `t` (type), `c` (color as `#rrggbb`), `
 | `rect` | `[x1, y1, x2, y2]`: two opposite corners | Rectangle outline. |
 | `ellipse` | `[x1, y1, x2, y2]`: corners of its bounding box | Ellipse outline (a circle when the box is square). |
 | `curve` | 2 or more points | Smooth curve that **passes through every point**. 3 points make an arc. Use 15–30 points for a graph. |
-| `erase` | points | The eraser: removes ink under it. You normally don't generate these. |
+| `erase` | points | Only in files from Sketch Pads 1.0–1.4: an eraser pass. Since 1.4.1 the app cuts the ink under it when the file opens and never saves these. Don't generate them. |
 
 Examples:
 

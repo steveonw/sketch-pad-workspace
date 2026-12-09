@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.4.1
+Fixes from a five-AI review of the repo.
+- **The eraser really erases.** It used to save an invisible "eraser stroke" on top of your ink, so moving a partly erased stroke brought the erased part back, and moving the eraser mark with a selection could cut holes in other ink. Now lifting the eraser cuts the strokes under it into pieces. Lines, boxes and arrows become straight pieces (sharp corners, the arrowhead stays on its tip), and circles and curves become open curves. Undo brings the whole stroke back in one step.
+- Files from 1.0–1.4 that contain eraser strokes are converted when they open, in drawing order, so ink drawn after an eraser pass stays whole.
+- **▶ Try a worked example** in **?** opens the reviewed Dirty Circle practice set, after asking whether to add it or replace your pads.
+- **Offline website:** the GitHub Pages version installs to a Home Screen with an icon and opens without internet after one visit (`sw.js`, `manifest.webmanifest`, `icons/`). A downloaded `index.html` is unchanged.
+- `verify_math.py`: `sin^2(x)` written with a caret now reads like `sin²(x)` (it used to crash), and `2x√x` no longer reads as 2·x·s·q·r·t.
+- New `tests/` folder: browser tests for zoom, copy page, the eraser, offline and the example, plus `verify_math` checks. Run `python tests/run_all.py`.
+- Docs: the schema's Dirty Circle page count and its `erase` entry; the README lists what's in the repo, including the video-skill handoff folder.
+
 ## 1.4.0
 - **Zoom and pan:** pinch with two fingers to zoom a page up to 400%, and move two fingers to pan. The page point between your fingers stays under them. On a computer, Ctrl/⌘ + scroll (or a trackpad pinch) zooms at the cursor, and scrolling pans while zoomed.
 - Every tool works while zoomed: pen, shapes, text, select (move, resize, the black bar), both erasers and paste. Eraser and selection reach stay the same size on screen.

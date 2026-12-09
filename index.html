@@ -7,6 +7,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <title>Sketch Pads</title>
 <link rel="icon" href="data:,">
+<meta name="theme-color" content="#2563eb">
+<script>/* the website version has an icon and can be installed; a downloaded copy has no files beside it to look for */
+if (/^https?:$/.test(location.protocol)) for (const [rel, href] of [['icon', 'icons/icon-192.png'], ['apple-touch-icon', 'icons/apple-touch-icon.png'], ['manifest', 'manifest.webmanifest']]) {
+  const l = document.createElement('link'); l.rel = rel; l.href = href; document.head.appendChild(l);
+}</script>
 <style>
 :root{--bg:#e8ecf2;--win:#fff;--line:#d3dae5;--ink:#1f2937;--accent:#2563eb;--muted:#6b7280;--bar:#f6f8fb;--lock:#b45309;--red:#dc2626}
 *{box-sizing:border-box}
@@ -83,6 +88,8 @@ canvas.ov{cursor:crosshair}
 .panel.show{display:block}
 .panel h2{font-size:15px;margin:0 0 8px}
 .panel ul{margin:0;padding-left:18px}
+.panel .example{display:flex;gap:10px;align-items:center;margin:0 0 10px;padding:8px;background:#eff6ff;border-radius:8px}
+.panel .example button{white-space:nowrap;background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600}
 .set{margin:0 0 12px}
 .set .lbl{font-weight:600;margin-bottom:4px}
 .note{color:var(--muted);font-size:12px;margin-top:4px}
@@ -168,7 +175,8 @@ canvas.ov{cursor:crosshair}
 </div>
 <style id="tbStyle"></style>
 <div id="help" class="panel">
-  <h2>Tips <span class="note">v1.4</span></h2>
+  <h2>Tips <span class="note">v1.4.1</span></h2>
+  <p class="example"><button id="tryExample">▶ Try a worked example</button> <span class="note">A calculus practice set an AI has already reviewed: ticks, circled mistakes and a short drill.</span></p>
   <ul>
     <li><b>Page size:</b> pick S, M or L, or drag the ◢ corner. Once a page has ink or a picture, its size locks 🔒. Clear it to unlock.</li>
     <li><b>Pads and pages:</b> up to 5 pads with up to 5 pages each (◀ ▶ ＋ 🗑). <b>⧉</b> copies the page to another pad, or into this pad right after it.</li>
@@ -184,6 +192,7 @@ canvas.ov{cursor:crosshair}
     <li><b>⚙ Settings:</b> autosave On, Ink only or Off, the storage limit, Clear saved data, and which toolbar buttons to show.</li>
     <li><b>Open</b> a file to add its pads next to yours, or to replace everything. <b>Copy all</b> copies every page of a pad as one picture.</li>
     <li>Ctrl/⌘+Z undo and Ctrl/⌘+Y redo. Delete removes the selection. Esc cancels.</li>
+    <li><b>Offline:</b> on the website version, add it to your Home Screen once while online, and it opens without internet after that. A downloaded <code>index.html</code> always works offline.</li>
   </ul>
 </div>
 <script>
@@ -349,6 +358,99 @@ function distToStroke(x, y, s) {
   const p = outline(s); if (p.length < 4) return Math.hypot(x - p[0], y - p[1]);
   let d = Infinity; for (let i = 0; i + 3 < p.length; i += 2) d = Math.min(d, segDist(x, y, p[i], p[i + 1], p[i + 2], p[i + 3]));
   return d;
+}
+/* ---------- the eraser cuts strokes into pieces (nothing invisible is saved) ---------- */
+// Keep the parts of polyline p whose centre is at least R from the eraser path (dE gives that distance).
+// Original points are kept exactly; cut ends are found to within half a page unit.
+function cutPoly(p, dE, R) {
+  const n = p.length / 2, pieces = []; let cur = null, touched = false;
+  const add = (x, y) => { x = r1(x); y = r1(y); if (cur.length < 2 || cur[cur.length - 2] !== x || cur[cur.length - 1] !== y) cur.push(x, y); };
+  let inn = dE(p[0], p[1]) >= R, px = p[0], py = p[1];
+  const startKept = inn;
+  if (inn) cur = [p[0], p[1]]; else touched = true;
+  if (n === 1) return { touched, pieces: inn ? [p.slice()] : [] };
+  for (let i = 1; i < n; i++) {
+    const ax = p[2 * i - 2], ay = p[2 * i - 1], bx = p[2 * i], by = p[2 * i + 1];
+    const L = Math.hypot(bx - ax, by - ay);
+    if (inn && dE(ax, ay) >= R + L) { add(bx, by); px = bx; py = by; continue; }   // the whole segment is out of the eraser's reach
+    const k = Math.max(1, Math.ceil(L / 0.5));
+    for (let j = 1; j <= k; j++) {
+      const x = j === k ? bx : ax + (bx - ax) * j / k, y = j === k ? by : ay + (by - ay) * j / k, now = dE(x, y) >= R;
+      if (now !== inn) {
+        touched = true;
+        if (now) cur = [r1(x), r1(y)];
+        else { add(px, py); pieces.push(cur); cur = null; }
+        inn = now;
+      }
+      px = x; py = y;
+    }
+    if (inn) add(bx, by);
+  }
+  if (cur) pieces.push(cur);
+  if (touched && cur && startKept && pieces.length >= 2 && Math.hypot(p[0] - p[2 * n - 2], p[1] - p[2 * n - 1]) < 0.05)   // a closed loop cut once: rejoin at its seam
+    pieces[0] = pieces.pop().concat(pieces[0].slice(2));
+  const len = q => { let L = 0; for (let i = 2; i < q.length; i += 2) L += Math.hypot(q[i] - q[i - 2], q[i + 1] - q[i - 1]); return L; };
+  return { touched, pieces: touched ? pieces.filter(q => q.length >= 4 && len(q) >= 1) : pieces };
+}
+function arrowWings(s) {
+  const p = s.p, a = Math.atan2(p[3] - p[1], p[2] - p[0]), L = headLen(s);
+  return [p[2] - L * Math.cos(a - 0.45), p[3] - L * Math.sin(a - 0.45), p[2], p[3], p[2] - L * Math.cos(a + 0.45), p[3] - L * Math.sin(a + 0.45)];
+}
+// One stroke after erasing: null if the eraser missed it, else its pieces (maybe none).
+// Pen, circle and curve pieces become pen strokes; straight parts (lines, box sides, arrows) stay lines.
+function cutStroke(s, dE, R) {
+  const mk = (t, p) => ({ id: uid(), t, c: s.c, w: s.w, p });
+  const lines = q => { const o = []; for (let i = 2; i < q.length; i += 2) o.push(mk('line', q.slice(i - 2, i + 2))); return o; };
+  const p = s.p;
+  if (s.t === 'pen' || s.t === 'ellipse' || s.t === 'curve') {
+    const r = cutPoly(s.t === 'pen' ? p : outline(s), dE, R);
+    return r.touched ? r.pieces.map(q => mk('pen', q)) : null;
+  }
+  if (s.t === 'line') { const r = cutPoly(p, dE, R); return r.touched ? r.pieces.map(q => mk('line', q)) : null; }
+  if (s.t === 'rect') {
+    const o = outline(s), sides = [0, 2, 4, 6].map(i => cutPoly(o.slice(i, i + 4), dE, R));
+    return sides.some(r => r.touched) ? sides.flatMap(r => r.pieces.map(q => mk('line', q))) : null;
+  }
+  if (s.t === 'arrow') {
+    const shaft = cutPoly(p.slice(0, 4), dE, R), head = cutPoly(arrowWings(s), dE, R);
+    if (!shaft.touched && !head.touched) return null;
+    const out = shaft.pieces.map(q => {
+      const tip = q[2] === r1(p[2]) && q[3] === r1(p[3]) || (q[2] === p[2] && q[3] === p[3]);
+      return mk(tip && !head.touched ? 'arrow' : 'line', q);
+    });
+    if (head.touched) for (const q of head.pieces) out.push(...lines(q));
+    return out;
+  }
+  return null;
+}
+// All strokes after one eraser pass e: null if nothing changed.
+function eraseStrokes(strokes, e) {
+  const ep = e.p, R0 = e.w / 2;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i < ep.length; i += 2) { x0 = Math.min(x0, ep[i]); x1 = Math.max(x1, ep[i]); y0 = Math.min(y0, ep[i + 1]); y1 = Math.max(y1, ep[i + 1]); }
+  let changed = false; const out = [];
+  for (const s of strokes) {
+    const b = s.t === 'erase' ? null : strokeBox(s);
+    if (!b || b[0] > x1 + R0 || b[2] < x0 - R0 || b[1] > y1 + R0 || b[3] < y0 - R0) { out.push(s); continue; }
+    const segs = [];                              // only the eraser segments near this stroke
+    if (ep.length < 4) segs.push([ep[0], ep[1], ep[0], ep[1]]);
+    for (let i = 2; i < ep.length; i += 2) {
+      const ax = ep[i - 2], ay = ep[i - 1], bx = ep[i], by = ep[i + 1];
+      if (Math.max(ax, bx) + R0 >= b[0] && Math.min(ax, bx) - R0 <= b[2] && Math.max(ay, by) + R0 >= b[1] && Math.min(ay, by) - R0 <= b[3]) segs.push([ax, ay, bx, by]);
+    }
+    if (!segs.length) { out.push(s); continue; }
+    const dE = (x, y) => { let d = Infinity; for (const g of segs) d = Math.min(d, segDist(x, y, g[0], g[1], g[2], g[3])); return d; };
+    const pieces = cutStroke(s, dE, R0 + s.w / 2);
+    if (!pieces) { out.push(s); continue; }
+    changed = true; out.push(...pieces);
+  }
+  return changed ? out : null;
+}
+// Files from 1.0–1.4 saved eraser strokes; apply them in order (an eraser only affects ink drawn before it).
+function applyErasers(strokes) {
+  let out = [];
+  for (const s of strokes) { if (s.t === 'erase') out = eraseStrokes(out, s) || out; else out.push(s); }
+  return out;
 }
 function inPoly(x, y, P) {
   let c = false;
@@ -712,7 +814,10 @@ function buildPad(pad) {
         renderInk(pad); renderOverlay(pad); toast('Now drag anywhere to bend the curve. Tap to keep it straight.');
         return;
       }
-      commit(pad, { strokes: pg.strokes.concat([s]) });
+      if (s.t === 'erase') {           // the eraser cuts the strokes it went over; the preview is redrawn from the result
+        const next = eraseStrokes(pg.strokes, s);
+        if (next) commit(pad, { strokes: next }); else renderInk(pad);
+      } else commit(pad, { strokes: pg.strokes.concat([s]) });
     } else if (mode === 'bend') {
       flushBend(pad);
     } else if (mode === 'lasso') {
@@ -1397,11 +1502,11 @@ function sanitize(o) {
       return {
         w: Math.round(clamp(num(g.w, 560), MIN_W, 4000)), h: Math.round(clamp(num(g.h, 400), MIN_H, 4000)),
         paper: ['plain', 'graph', 'lined', 'dots'].includes(g.paper) ? g.paper : 'plain',
-        strokes: raw.filter(s => s && ['pen', 'erase', ...SHAPE_T].includes(s.t) && Array.isArray(s.p)).map(s => ({
+        strokes: applyErasers(raw.filter(s => s && ['pen', 'erase', ...SHAPE_T].includes(s.t) && Array.isArray(s.p)).map(s => ({
           id: sid(s.id), t: s.t, c: typeof s.c === 'string' && /^#[0-9a-f]{3,8}$/i.test(s.c) ? s.c : '#111827',
           w: clamp(num(s.w, 3), 0.5, 400), p: s.p.filter(n => typeof n === 'number' && isFinite(n)).slice(0, 200000)
         })).map(s => (['line', 'arrow', 'rect', 'ellipse'].includes(s.t) ? { ...s, p: s.p.slice(0, 4) } : s))
-          .filter(s => s.p.length >= 2 && s.p.length % 2 === 0 && (!SHAPE_T.has(s.t) || s.p.length >= 4)),
+          .filter(s => s.p.length >= 2 && s.p.length % 2 === 0 && (!SHAPE_T.has(s.t) || s.p.length >= 4))),
         images: (Array.isArray(g.images) ? g.images : []).filter(i => i && typeof i.img === 'string' && pool.has(i.img)).map(i => ({
           id: sid(i.id), img: i.img, x: num(i.x, 10), y: num(i.y, 10), w: Math.max(4, num(i.w, 100)), h: Math.max(4, num(i.h, 100))
         })),
@@ -1612,25 +1717,39 @@ $('#openWs').onclick = () => $('#fileIn').click();
 let pendingOpen = null;
 $('#fileIn').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  try {
-    const o = JSON.parse(await f.text());
+  try { await openData(JSON.parse(await f.text()), f.name); } catch (err) { toast('That file couldn’t be opened: ' + err.message); }
+};
+async function openData(o, name) {          // a workspace object from a file or the example; asks before replacing your pads
+  {
     if (o && o.images && typeof o.images === 'object') {
       for (const [id, u] of Object.entries(o.images)) { const b = typeof u === 'string' ? dataURLToBlob(u) : null; if (b && /^image\//.test(b.type)) poolAdd(id, b); }
     }
     const incoming = sanitize(o);
     if (!incoming.pads.length) throw new Error('no pads in it');
     const empty = state.pads.length <= 1 && !state.pads.some(p => p.pages.some(hasContent));
-    if (empty) { await replaceWith(incoming, f.name); return; }
-    pendingOpen = { incoming, name: f.name };
+    if (empty) { await replaceWith(incoming, name); return; }
+    pendingOpen = { incoming, name };
     const n = incoming.pads.length, free = MAX_PADS - state.pads.length;
-    $('#ocTitle').textContent = 'Open ' + f.name;
+    $('#ocTitle').textContent = 'Open ' + name;
     $('#ocText').textContent = `This file has ${n} pad${n > 1 ? 's' : ''}. ` + (n <= free
       ? `Add ${n > 1 ? 'them' : 'it'} next to your ${state.pads.length} open pad${state.pads.length > 1 ? 's' : ''}, or replace everything?`
       : `Only ${free} of 5 pad slots ${free === 1 ? 'is' : 'are'} free, so it can't be added. Close a pad first, or replace everything.`);
     $('#ocAdd').disabled = n > free;
     $('#openChoice').classList.add('show');
-  } catch (err) { toast('That file couldn’t be opened: ' + err.message); }
+  }
+}
+const EXAMPLE = 'examples/dirty-circle-reviewed.json';
+$('#tryExample').onclick = async () => {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('show'));
+  // next to the app (website or offline copy), else from GitHub (a downloaded index.html with internet)
+  for (const url of [EXAMPLE, 'https://raw.githubusercontent.com/steveonw/sketch-pad-workspace/main/' + EXAMPLE]) {
+    let o = null;
+    try { const r = await fetch(url, { cache: 'no-cache' }); if (r.ok) o = await r.json(); } catch (err) { /* try the next place */ }
+    if (o) { try { await openData(o, 'the worked example'); } catch (err) { toast('The example couldn’t be opened: ' + err.message); } return; }
+  }
+  toast('Couldn’t load the example without internet. It is examples/dirty-circle-reviewed.json in the repo: download it and use Open.');
 };
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});   // offline copy on the website
 async function replaceWith(incoming, name) {
   loadState(incoming); fileDirty = false; $('#saveWs').classList.remove('dirty');
   await persistNow(); toast('Opened ' + name);
