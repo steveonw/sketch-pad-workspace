@@ -1,7 +1,7 @@
 /* Sketch Pads offline cache. Only used when the app is served from a website (like GitHub Pages);
    a downloaded index.html opened as a file works offline without it.
    The page is fetched fresh when online, so updates show up, and comes from this cache when offline. */
-const CACHE = 'sketch-pads-1.4.1';
+const CACHE = 'sketch-pads-1.5.0';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icons/apple-touch-icon.png', './icons/icon-192.png',
   './icons/icon-512.png', './icons/icon-maskable-512.png', './examples/dirty-circle-reviewed.json'];
 

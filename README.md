@@ -16,8 +16,8 @@ New to it? Tap **?** and then **▶ Try a worked example**. It opens a calculus 
 ## What it does
 
 - **Up to 5 floating pads at once.** Drag a pad by its title bar, rename it, minimize it to the bottom bar, or close it. **Tile** lines up all open pads.
-- **Up to 5 pages per pad.** Use ◀ ▶ ＋ 🗑 in the title bar. For example, keep notes on one page and refer to them while you work on another.
-- **⧉ Copy a page** to another pad (it goes on the end) or into the same pad (right after this page). Full pads (5 pages) and pinned pads are greyed out.
+- **50 pages per pad by default.** Change the limit in **Settings → Pages per pad**. Use ◀ ▶ ＋ 🗑 in the title bar to manage pages.
+- **⧉ Copy a page** to another pad (it goes on the end) or into the same pad (right after this page). Pads at the page limit and pinned destination pads are greyed out.
 - **Zoom in to write small.** Pinch with two fingers to zoom up to 400%, and move two fingers together to pan. On a computer, use Ctrl/⌘ + scroll or a trackpad pinch, then scroll to pan. Every tool works while zoomed. The **🔍** button at the bottom shows the zoom level; tap it to see the whole page again.
 - **Page size that locks.** Each page starts unlocked: pick **S / M / L**, or drag the ◢ corner to any size. Once the page has ink, text or a picture, its size locks 🔒, so moving, minimizing or resizing the window can't smear it. Clearing the page unlocks it, and ↶ brings everything back.
 - **Never smears.** Strokes are saved as points on the page, not as a bitmap, so the page always redraws sharp at any screen size.
@@ -70,6 +70,8 @@ New to it? Tap **?** and then **▶ Try a worked example**. It opens a calculus 
 | **All pages** | Saves every page of the pad as one tall picture, with each page labeled. This is good for "here are my notes and my work." |
 | **Share** | On tablets and phones that support it, opens the share sheet. |
 
+**Copy all** and **All pages** scale down very tall images to fit browser limits.
+
 ## Saving your work (⚙ Settings)
 
 - **Autosave**:
@@ -79,6 +81,7 @@ New to it? Tap **?** and then **▶ Try a worked example**. It opens a calculus 
 - **Storage limit:** 100 MB by default. You can raise it to 200, 300 or 500 MB. A meter shows how much you're using.
   - If a picture would go over the limit, it isn't autosaved. The ⚙ button turns red and the meter says why.
   - Lowering the limit never deletes anything.
+- **Pages per pad:** Set a positive whole number. The setting is saved in this browser and applies when you add or copy pages. Lowering it keeps all existing pages, including when you open a workspace file.
 - **Clear saved data** erases every pad, page and picture saved in this browser and starts fresh.
   - It asks twice: **Yes, erase / No**, with a **Save a copy first** link.
   - Tapping anywhere else, or waiting a few seconds, cancels it. The **Clear**, **Delete page** and **Close** buttons work the same way.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0
+- **Pages per pad** defaults to 50 and can be changed in Settings. Lowering it preserves every saved page.
+- **Copy all** and **All pages** scale down very tall images to fit browser canvas limits.
+- Workspace files are now `version: 4`. Earlier files still open with their pages intact.
+
 ## 1.4.1
 Fixes from a five-AI review of the repo.
 - **The eraser really erases.** It used to save an invisible "eraser stroke" on top of your ink, so moving a partly erased stroke brought the erased part back, and moving the eraser mark with a selection could cut holes in other ink. Now lifting the eraser cuts the strokes under it into pieces. Lines, boxes and arrows become straight pieces (sharp corners, the arrowhead stays on its tip), and circles and curves become open curves. Undo brings the whole stroke back in one step.

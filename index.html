@@ -91,7 +91,8 @@ canvas.ov{cursor:crosshair}
 .panel .example{display:flex;gap:10px;align-items:center;margin:0 0 10px;padding:8px;background:#eff6ff;border-radius:8px}
 .panel .example button{white-space:nowrap;background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600}
 .set{margin:0 0 12px}
-.set .lbl{font-weight:600;margin-bottom:4px}
+.set .lbl{display:block;font-weight:600;margin-bottom:4px}
+#pageLimit{font:inherit;color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:4px 9px;min-height:32px;width:8ch}
 .note{color:var(--muted);font-size:12px;margin-top:4px}
 .seg{display:inline-flex}
 .seg button{border-radius:0;margin-left:-1px}
@@ -148,6 +149,11 @@ canvas.ov{cursor:crosshair}
     <div class="meter" id="meter"><div class="bar"><i id="meterFill"></i></div><div id="meterText"></div></div>
   </div>
   <div class="set">
+    <label class="lbl" for="pageLimit">Pages per pad</label>
+    <input id="pageLimit" type="number" min="1" step="1" inputmode="numeric" required aria-describedby="pageLimitNote">
+    <div class="note" id="pageLimitNote">Applies when adding or copying pages. Existing pages are kept.</div>
+  </div>
+  <div class="set">
     <div class="lbl">Saved data</div>
     <div id="clearBox"><button id="clearData">Clear saved data</button></div>
     <div class="note">Erases every pad, page and picture saved in this browser and starts fresh. It asks twice. Tapping anywhere else cancels.</div>
@@ -175,11 +181,11 @@ canvas.ov{cursor:crosshair}
 </div>
 <style id="tbStyle"></style>
 <div id="help" class="panel">
-  <h2>Tips <span class="note">v1.4.1</span></h2>
+  <h2>Tips <span class="note">v1.5.0</span></h2>
   <p class="example"><button id="tryExample">▶ Try a worked example</button> <span class="note">A calculus practice set an AI has already reviewed: ticks, circled mistakes and a short drill.</span></p>
   <ul>
     <li><b>Page size:</b> pick S, M or L, or drag the ◢ corner. Once a page has ink or a picture, its size locks 🔒. Clear it to unlock.</li>
-    <li><b>Pads and pages:</b> up to 5 pads with up to 5 pages each (◀ ▶ ＋ 🗑). <b>⧉</b> copies the page to another pad, or into this pad right after it.</li>
+    <li><b>Pads and pages:</b> up to 5 pads, with 50 pages each by default (◀ ▶ ＋ 🗑). Change the page limit in Settings. <b>⧉</b> copies the page to another pad, or into this pad right after it.</li>
     <li><b>Zoom:</b> pinch with two fingers to zoom in (up to 400%), and move two fingers to pan. On a computer, use Ctrl/⌘ + scroll or a trackpad pinch, then scroll to pan. With Pen only on, one finger pans too. Tap <b>🔍</b> to see the whole page again. Zoom is only for looking: files and pictures always keep the whole page.</li>
     <li><b>╱▾ Shapes:</b> tap ▾ to pick a line, arrow, rectangle, circle/ellipse or curve, then drag. Lines snap to 45°, and boxes and circles snap to square (or hold Shift). <b>Curve:</b> drag start to end, then drag again to bend it. With Select, the corner square stretches one shape, and the dot on a curve re-bends it.</li>
     <li><b>T Text:</b> tap the page and type. Tap somewhere else to finish. Tap a text box with T to edit it, or double-tap it with Select. Text sits under your ink, so you can draw on it. Erase all the words to delete it.</li>
@@ -198,7 +204,7 @@ canvas.ov{cursor:crosshair}
 <script>
 (() => {
 'use strict';
-const MAX_PADS = 5, MAX_PAGES = 5;
+const MAX_PADS = 5, DEFAULT_PAGE_LIMIT = 50;
 const DB_NAME = 'sketch-pad-workspace', OLD_KEY = 'sketchpads.v1', LS_STATE = 'sketchpads.v2.ink', SET_KEY = 'sketchpads.settings';
 const SIZES = { S: [360, 260], M: [560, 400], L: [800, 560] };
 const MIN_W = 160, MIN_H = 120;
@@ -219,12 +225,14 @@ const r1 = v => Math.round(v * 10) / 10;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /* ---------- settings ---------- */
-const settings = { autosave: 'on', limitMB: 100, penOnly: 'auto', hidden: [] };
+const settings = { autosave: 'on', limitMB: 100, pageLimit: DEFAULT_PAGE_LIMIT, penOnly: 'auto', hidden: [] };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SET_KEY) || '{}')); } catch (e) {}
 if (!['on', 'ink', 'off'].includes(settings.autosave)) settings.autosave = 'on';
 if (!LIMITS.includes(+settings.limitMB)) settings.limitMB = 100; else settings.limitMB = +settings.limitMB;
+if (!validPageLimit(settings.pageLimit)) settings.pageLimit = DEFAULT_PAGE_LIMIT;
 if (!['auto', 'on', 'off'].includes(settings.penOnly)) settings.penOnly = 'auto';
 settings.hidden = Array.isArray(settings.hidden) ? settings.hidden.filter(k => TB_ITEMS.some(t => t[0] === k)) : [];
+function validPageLimit(n) { return Number.isSafeInteger(n) && n > 0; }
 function saveSettings() { try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch (e) {} }
 
 /* ---------- state ---------- */
@@ -1147,8 +1155,8 @@ function openPadMenu(pad, btn) {
   const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   padMenu.innerHTML = '<div class="note" style="padding:4px 10px;color:var(--muted);font-size:12px">Copy this page to…</div>' +
     state.pads.map(p => {
-      const full = p.pages.length >= MAX_PAGES, ro = p.pinned && p !== pad;
-      const why = full ? '5 pages' : ro ? 'pinned' : (p.pages.length + '/' + MAX_PAGES);
+      const full = p.pages.length >= settings.pageLimit, ro = p.pinned && p !== pad;
+      const why = ro ? 'pinned' : `${p.pages.length}/${settings.pageLimit}`;
       return `<button data-to="${p.id}" ${full || ro ? 'disabled' : ''}><span class="ic">${p === pad ? '⧉' : '▭'}</span>` +
         `${p === pad ? 'This pad (after this page)' : esc(p.name || 'Pad')}<span class="count">${why}</span></button>`;
     }).join('');
@@ -1163,7 +1171,7 @@ function clonePage(pg) {
     strokes: pg.strokes.map(x => ({ ...strip(x), p: x.p.slice() })), images: pg.images.map(strip), texts: pg.texts.map(strip) };
 }
 function copyPageTo(from, to) {
-  if (to.pages.length >= MAX_PAGES) { toast('That pad already has 5 pages.'); return; }
+  if (to.pages.length >= settings.pageLimit) { toast(`That pad has reached the ${settings.pageLimit}-page limit.`); return; }
   flushBend(from); if (editing && editing.pad === from) finishEdit();
   const copy = clonePage(page(from));
   const at = to === from ? from.cur + 1 : to.pages.length;
@@ -1217,7 +1225,6 @@ function onClick(pad, e) {
     case 'prev': if (pad.cur > 0) { deselect(pad); pad.cur--; layout(pad); schedulePersist(); } break;
     case 'next': if (pad.cur < pad.pages.length - 1) { deselect(pad); pad.cur++; layout(pad); schedulePersist(); } break;
     case 'addpg':
-      if (pad.pages.length >= MAX_PAGES) { toast('5 pages is the most a pad can have.'); break; }
       deselect(pad); pad.pages.splice(pad.cur + 1, 0, newPage(pg.w, pg.h, pg.paper)); pad.cur++; layout(pad); markDirty(); break;
     case 'delpg':
       if (!confirmTap(b, 'Delete?')) break;
@@ -1366,7 +1373,9 @@ function updateUI(pad) {
   $('.pno', el).textContent = (pad.cur + 1) + '/' + pad.pages.length;
   $('[data-a=prev]', el).disabled = pad.cur === 0;
   $('[data-a=next]', el).disabled = pad.cur >= pad.pages.length - 1;
-  $('[data-a=addpg]', el).disabled = pad.pages.length >= MAX_PAGES;
+  const addPage = $('[data-a=addpg]', el);
+  addPage.disabled = pad.pages.length >= settings.pageLimit;
+  addPage.title = addPage.disabled ? `Page limit reached (${settings.pageLimit})` : 'Add a page';
   $('[data-a=undo]', el).disabled = !h.u.length;
   $('[data-a=redo]', el).disabled = !h.r.length;
   $('[data-a=paste]', el).classList.toggle('on', !!clip);
@@ -1441,26 +1450,33 @@ function renderDock() {
 }
 
 /* ---------- export ---------- */
-const EXPORT_SCALE = 2;
+const EXPORT_SCALE = 2, MAX_EXPORT_EDGE = 16384, MAX_EXPORT_PIXELS = 16 * 1024 * 1024;
 function pageCanvas(pg, k = EXPORT_SCALE) {
-  const c = document.createElement('canvas'); c.width = Math.round(pg.w * k); c.height = Math.round(pg.h * k);
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(pg.w * k)); c.height = Math.max(1, Math.round(pg.h * k));
   const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); drawPaper(g, pg); drawImages(g, pg); drawTexts(g, pg);
   const ink = document.createElement('canvas'); ink.width = c.width; ink.height = c.height;
   const h = ink.getContext('2d'); h.setTransform(k, 0, 0, k, 0, 0); drawInk(h, pg);
   g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(ink, 0, 0);
   return c;
 }
-function padCanvas(pad, k = EXPORT_SCALE) {
+function padCanvas(pad) {
   let list = pad.pages.map((p, i) => [p, i]).filter(([p]) => hasContent(p));
   if (!list.length) list = pad.pages.map((p, i) => [p, i]);
-  const head = 34, gap = 14, W = Math.max(...list.map(([p]) => p.w)), H = list.reduce((t, [p]) => t + head + p.h + gap, 0);
-  const c = document.createElement('canvas'); c.width = Math.round(W * k); c.height = Math.round(H * k);
+  const head = 34, gap = 14;
+  let W = 0, H = 0;
+  for (const [p] of list) { W = Math.max(W, p.w); H += head + p.h + gap; }
+  // Large pads need a smaller export to fit browser canvas size and pixel limits.
+  const k = Math.min(EXPORT_SCALE, MAX_EXPORT_EDGE / Math.max(W, H), Math.sqrt(MAX_EXPORT_PIXELS / (W * H)));
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.floor(W * k)); c.height = Math.floor(H * k);
   const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
   let y = 0;
   for (const [p, i] of list) {
     g.fillStyle = '#111827'; g.font = '600 16px system-ui,-apple-system,Segoe UI,sans-serif';
     g.fillText(`${pad.name || 'Pad'} · page ${i + 1} of ${pad.pages.length}`, 8, y + 23);
-    y += head; g.drawImage(pageCanvas(p, k), 0, y, p.w, p.h);
+    y += head;
+    const sheet = pageCanvas(p, k);
+    g.drawImage(sheet, 0, y, p.w, p.h);
+    sheet.width = 0;
     g.strokeStyle = '#cbd5e1'; g.lineWidth = 1; g.strokeRect(0.5, y + 0.5, p.w - 1, p.h - 1);
     y += p.h + gap;
   }
@@ -1496,7 +1512,7 @@ function sanitize(o) {
   const out = { pads: [] };
   for (const p of o.pads.slice(0, MAX_PADS)) {
     if (!p || typeof p !== 'object') continue;
-    const pages = (Array.isArray(p.pages) ? p.pages : []).slice(0, MAX_PAGES).map(g => {
+    const pages = (Array.isArray(p.pages) ? p.pages : []).filter(g => g && typeof g === 'object').map(g => {
       let raw = Array.isArray(g.strokes) ? g.strokes : [];
       for (let i = raw.length - 1; i >= 0; i--) if (raw[i] && raw[i].t === 'clear') { raw = raw.slice(i + 1); break; }   // v1.0 "clear" markers
       return {
@@ -1538,7 +1554,7 @@ function loadState(o) {
   renderTop(); renderDock();
 }
 function serialize(keepImgs) {
-  return { app: 'sketch-pad-workspace', version: 3, pads: state.pads.map(p => ({ ...p, pages: p.pages.map(g => ({
+  return { app: 'sketch-pad-workspace', version: 4, pads: state.pads.map(p => ({ ...p, pages: p.pages.map(g => ({
     w: g.w, h: g.h, paper: g.paper, strokes: g.strokes, texts: g.texts, images: keepImgs ? g.images.filter(i => keepImgs.has(i.img)) : g.images })) })) };
 }
 function referencedIds() { const s = new Set(); for (const p of state.pads) for (const g of p.pages) for (const i of g.images) s.add(i.img); return s; }
@@ -1656,6 +1672,7 @@ function renderSettings() {
   $('#autosaveNote').textContent = NOTES[settings.autosave];
   $('#limitSel').value = String(settings.limitMB);
   $('#limitSel').disabled = settings.autosave === 'off';
+  $('#pageLimit').value = String(settings.pageLimit);
   updateMeter();
 }
 $('#autosaveSeg').addEventListener('click', async e => {
@@ -1668,6 +1685,16 @@ $('#limitSel').addEventListener('change', e => {
   const prev = settings.limitMB; settings.limitMB = +e.target.value; saveSettings();
   if (settings.limitMB < prev && storeInfo.used > settings.limitMB * MB) toast('You’re over the new limit. Nothing was deleted, but new pictures won’t be autosaved.');
   persistNow();
+});
+$('#pageLimit').addEventListener('change', e => {
+  const input = e.target, limit = input.valueAsNumber;
+  if (!validPageLimit(limit)) {
+    input.value = String(settings.pageLimit);
+    toast('Enter a whole number of pages, at least 1.');
+    return;
+  }
+  settings.pageLimit = limit;
+  saveSettings(); updateAllUI();
 });
 function clearBoxIdle() {
   const box = $('#clearBox');
