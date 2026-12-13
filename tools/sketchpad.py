@@ -55,7 +55,7 @@ COLORS = {
 }
 LINE_HEIGHT = 1.3        # text line height = size * 1.3 (same as the app)
 CHAR_W = 0.52            # average glyph width / font size, used only to estimate wrapping
-MAX_PADS, MAX_PAGES = 5, 5
+MAX_PADS, DEFAULT_PAGE_LIMIT = 5, 50
 
 
 def _r(v):
@@ -69,7 +69,10 @@ def _color(c):
 class Workspace:
     """A whole file: up to 5 pads."""
 
-    def __init__(self):
+    def __init__(self, *, page_limit=DEFAULT_PAGE_LIMIT):
+        if type(page_limit) is not int or page_limit < 1:
+            raise ValueError("page_limit must be a positive integer")
+        self.page_limit = page_limit
         self.pads = []
         self.images = {}
         self._n = 0
@@ -80,20 +83,20 @@ class Workspace:
         return "%s%05d" % (self._prefix, self._n)
 
     @classmethod
-    def load(cls, path):
+    def load(cls, path, *, page_limit=DEFAULT_PAGE_LIMIT):
         """Read a workspace file saved by the app (or by this module) so you can add to it."""
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
         if not isinstance(data, dict) or not isinstance(data.get("pads"), list):
             raise ValueError("not a Sketch Pads workspace file")
-        ws = cls()
+        ws = cls(page_limit=page_limit)
         ws.images = dict(data.get("images") or {})
         for pd in data["pads"][:MAX_PADS]:
             pad = Pad(ws, pd.get("name", "Pad"), bool(pd.get("pinned")), bool(pd.get("min")),
                       pd.get("x", 8), pd.get("y", 8), pd.get("color", COLORS["ink"]),
                       pd.get("width", 2), pd.get("textSize", 20))
             pad.extra = {k: pd[k] for k in ("cur", "tool", "shape") if k in pd}
-            for pg in pd.get("pages", [])[:MAX_PAGES]:
+            for pg in pd.get("pages", []):
                 page = Page(ws, pg.get("w", 800), pg.get("h", 560), pg.get("paper", "plain"))
                 page.strokes = list(pg.get("strokes", []))
                 page.texts = list(pg.get("texts", []))
@@ -115,7 +118,7 @@ class Workspace:
 
     def to_dict(self):
         used = {i["img"] for p in self.pads for pg in p.pages for i in pg.images}
-        return {"app": "sketch-pad-workspace", "version": 3,
+        return {"app": "sketch-pad-workspace", "version": 4,
                 "pads": [p.to_dict() for p in self.pads],
                 "images": {k: v for k, v in self.images.items() if k in used}}
 
@@ -149,8 +152,8 @@ class Pad:
     def page(self, size="L", paper="plain", w=None, h=None):
         """Add a page: size "S", "M" or "L", or explicit w and h (160-4000).
         paper: "plain", "graph", "lined" or "dots"."""
-        if len(self.pages) >= MAX_PAGES:
-            raise ValueError("a pad holds at most 5 pages")
+        if len(self.pages) >= self.ws.page_limit:
+            raise ValueError(f"this pad has reached its {self.ws.page_limit}-page limit")
         if w is None or h is None:
             w, h = PAGE_SIZES[size]
         pg = Page(self.ws, w, h, paper)
@@ -161,8 +164,8 @@ class Pad:
         """Add a copy of another page (paper, ink, shapes, text and pictures, with new ids).
         Useful for a review pad: copy the student's page, then add marks on top.
         title, if given, is written small in the top-right corner."""
-        if len(self.pages) >= MAX_PAGES:
-            raise ValueError("a pad holds at most 5 pages")
+        if len(self.pages) >= self.ws.page_limit:
+            raise ValueError(f"this pad has reached its {self.ws.page_limit}-page limit")
         pg = Page(self.ws, src.w, src.h, src.paper)
         for attr in ("strokes", "texts", "images"):
             items = copy.deepcopy(getattr(src, attr))

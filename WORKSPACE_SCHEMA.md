@@ -4,7 +4,7 @@ This is the format of the `.json` files that **Save** writes and **Open** reads.
 
 - **Easiest route:** use [`tools/sketchpad.py`](tools/sketchpad.py). It writes this format for you, has ready-made pieces (header, table, integral, unit circle, axes and plots), and warns about layout problems.
 - **Examples:** [`examples/sample-worksheet.json`](examples/sample-worksheet.json) is built by [`examples/make_sample.py`](examples/make_sample.py). [`examples/dirty-circle.json`](examples/dirty-circle.json) is a 5-page worksheet with a 5-page answer key (10 pages in all).
-- **Version:** this page describes `version: 3` (Sketch Pads 1.3). Shapes other than `line` need 1.3 or later. Older versions skip them when opening.
+- **Version:** this page describes `version: 4` (Sketch Pads 1.5). Earlier workspace files still open. App versions before 1.5 only read the first five pages of each pad.
 
 ## Coordinates
 
@@ -18,7 +18,7 @@ This is the format of the `.json` files that **Save** writes and **Open** reads.
 ```json
 {
   "app": "sketch-pad-workspace",
-  "version": 3,
+  "version": 4,
   "pads": [ /* 1 to 5 pads */ ],
   "images": { "<image id>": "data:image/webp;base64,..." }
 }
@@ -37,7 +37,7 @@ This is the format of the `.json` files that **Save** writes and **Open** reads.
   "cur": 0,
   "tool": "pen", "shape": "line",
   "color": "#111827", "width": 2, "textSize": 20,
-  "pages": [ /* 1 to 5 pages */ ]
+  "pages": [ /* 1 or more pages */ ]
 }
 ```
 
@@ -124,7 +124,8 @@ A curve through widely spaced points can bulge slightly between them. Add more p
 ## IDs and validation
 
 - `id`s must be unique within a file. Any short string works. Duplicates are renamed when the file is opened.
-- On opening, the app quietly fixes or drops anything invalid. It drops unknown types, bad colors and pictures with no data. It clamps out-of-range sizes, keeps at most 5 pads and 5 pages, and cuts off anything before an old 1.0 "clear" marker. A file that opens with missing parts usually broke one of these rules.
+- On opening, the app quietly fixes or drops anything invalid. It drops unknown types, bad colors and pictures with no data. It clamps out-of-range sizes, keeps at most 5 pads, and cuts off anything before an old 1.0 "clear" marker.
+- The app preserves every valid page in those pads. The browser's **Pages per pad** setting only limits adding and copying. The Python helper uses the same default of 50 and accepts a `page_limit` when creating or loading a `Workspace`.
 
 ## Checklist for generated worksheets
 

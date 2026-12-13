@@ -11,7 +11,7 @@ This is a **starter skill**. Any AI assistant can use it as is, or copy it and a
 
 [Sketch Pad Workspace](https://github.com/steveonw/sketch-pad-workspace) is a single offline HTML file (`index.html`) for drawing and writing by hand on a tablet or desktop:
 
-- Up to **5 floating pads**, each with up to **5 pages**.
+- Up to **5 floating pads**, each with **50 pages by default**. The page limit is adjustable in Settings.
 - Pages hold **ink**, **shapes** (line, arrow, rectangle, ellipse, curve), **text boxes** and **pictures**.
 - A page's size **locks** once it has content.
 - A **pinned** pad is read-only and stays on top, which makes it good for answer keys.
@@ -123,7 +123,7 @@ For notes, cheat sheets or diagrams:
 
 ## Rules that keep files working
 
-- At most **5 pads**, and at most **5 pages** per pad. Pages up to 800×560 are best on tablets.
+- At most **5 pads**. The Python helper defaults to **50 pages** per pad and accepts a `page_limit`. Pages up to 800×560 are best on tablets.
 - **Don't invent fields.** The app drops anything that isn't in `WORKSPACE_SCHEMA.md` when it opens a file. To link work to questions, use positions, not custom IDs.
 - There's **no LaTeX or math formatting**. Write math in plain Unicode (π, √, ², ∫, θ, ≤, →). For definite integrals, use `integral()`, which places the bounds as small text.
 - Keep 24 units of margin on every side, and keep labels off lines.
